@@ -577,7 +577,7 @@ export class SaleRevisionService {
       include: { painter: { select: { id: true } } },
     });
     const newHasPainter = !!(newAccount?.active && newAccount.painter);
-    const newSplit = splitPoints(newPoints, newHasPainter);
+    const newSplit = await splitPoints(newPoints, newHasPainter);
     const newPainterId = newHasPainter ? newAccount!.painter!.id : null;
 
     // Deltas del CLIENTE

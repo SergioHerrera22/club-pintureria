@@ -234,7 +234,7 @@ export class PurchaseService {
       });
       const hasPainter = !!(currentAccount?.active && currentAccount.painter);
       const { clientPercent, painterPercent } = hasPainter ? await SystemConfigService.getCurrentAccountPointsSplit() : { clientPercent: 70, painterPercent: 30 };
-      const { clientPoints, painterPoints } = splitPoints(finalPoints, hasPainter, { clientPercent, painterPercent });
+      const { clientPoints, painterPoints } = await splitPoints(finalPoints, hasPainter, { clientPercent, painterPercent });
       const painterUser = hasPainter ? currentAccount!.painter : null;
 
       // 12. Generar número de comprobante.

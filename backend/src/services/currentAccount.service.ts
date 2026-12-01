@@ -2,6 +2,7 @@ import { prisma } from '../config/prisma';
 import { AppError } from '../middleware/errorHandler';
 import { resolveBranchScope, NO_BRANCH } from '../middleware/auth';
 import { SaleRevisionStatus, Prisma } from '@prisma/client';
+import { SystemConfigService } from './systemConfig.service';
 
 /**
  * Reparto de puntos para ventas de cuenta corriente.
@@ -247,8 +248,8 @@ export class CurrentAccountService {
 
     const account = await prisma.currentAccount.create({
       data: {
-        cuit: payload.cuit,
-        razonSocial: payload.razonSocial,
+        cuit: payload.cuit ?? '',
+        razonSocial: payload.razonSocial ?? '',
         alDia: payload.alDia ?? false,
         clientUserId: client.id,
         painterUserId: painter.id,

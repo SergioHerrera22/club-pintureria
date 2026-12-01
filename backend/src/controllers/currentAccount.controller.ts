@@ -17,8 +17,8 @@ export const listAccounts = async (req: AuthRequest, res: Response, next: NextFu
 export const createAccount = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) throw new AppError(401, 'No autenticado');
-    const { clientDni, painterDni, notes } = req.body;
-    const result = await CurrentAccountService.createAccount(req.user, { clientDni, painterDni, notes });
+    const { clientDni, painterDni, cuit, razonSocial, alDia, notes } = req.body;
+    const result = await CurrentAccountService.createAccount(req.user, { clientDni, painterDni, cuit, razonSocial, alDia, notes });
     res.status(201).json({ message: 'Cuenta corriente creada', ...result });
   } catch (error) {
     next(error);
