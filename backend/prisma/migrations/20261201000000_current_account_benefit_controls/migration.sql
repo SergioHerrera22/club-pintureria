@@ -11,5 +11,8 @@ ALTER TABLE "CurrentAccount"
   ADD COLUMN IF NOT EXISTS "otherBenefitsEnabled" BOOLEAN NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS "canRedeemProducts" BOOLEAN NOT NULL DEFAULT true;
 
+-- Los CUIT vacíos históricos se convierten en NULL para permitir múltiples cuentas sin CUIT.
+UPDATE "CurrentAccount" SET "cuit" = NULL WHERE "cuit" = '';
+
 CREATE UNIQUE INDEX IF NOT EXISTS "CurrentAccount_cuit_key" ON "CurrentAccount"("cuit");
 CREATE INDEX IF NOT EXISTS "CurrentAccount_cuit_idx" ON "CurrentAccount"("cuit");
