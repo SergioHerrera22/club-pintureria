@@ -19,7 +19,7 @@ const createValidation = z.object({
   body: z.object({
     clientDni: dniInput('DNI del cliente inválido'),
     painterDni: dniInput('DNI del pintor inválido'),
-    cuit: z.string().regex(/^\d{2}-\d{8}-\d{1}$/, 'Formato CUIT inválido (XX-XXXXXXX-X)').optional(),
+    cuit: z.string().regex(/^\d{2}-\d{8}-\d{1}$/, 'Formato CUIT inválido (XX-XXXXXXXX-X)').optional().or(z.literal('')),
     razonSocial: z.string().min(3, 'Razón social inválida').max(200, 'Razón social inválida').optional(),
     alDia: z.boolean().optional(),
     notes: z.string().max(500).optional(),
@@ -44,6 +44,11 @@ const adminUpdateValidation = z.object({
     newPainterDni: z.string().optional(),
     active: z.boolean().optional(),
     notes: z.string().max(500).optional(),
+    alDia: z.boolean().optional(),
+    discountsEnabled: z.boolean().optional(),
+    termsEnabled: z.boolean().optional(),
+    otherBenefitsEnabled: z.boolean().optional(),
+    canRedeemProducts: z.boolean().optional(),
   }),
 });
 router.patch('/:id', authenticate, authorize('ADMIN'), validate(adminUpdateValidation), currentAccountController.adminUpdate);
