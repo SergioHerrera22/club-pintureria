@@ -29,8 +29,8 @@ export const adminUpdate = async (req: AuthRequest, res: Response, next: NextFun
   try {
     if (!req.user) throw new AppError(401, 'No autenticado');
     const { id } = req.params;
-    const { newPainterDni, active, notes } = req.body;
-    await CurrentAccountService.adminUpdate(id, { newPainterDni, active, notes });
+    const { newPainterDni, active, notes, alDia, discountsEnabled, termsEnabled, otherBenefitsEnabled, canRedeemProducts } = req.body;
+    await CurrentAccountService.adminUpdate(id, { newPainterDni, active, notes, alDia, discountsEnabled, termsEnabled, otherBenefitsEnabled, canRedeemProducts });
     res.json({ message: 'Cuenta corriente actualizada' });
   } catch (error) {
     next(error);
