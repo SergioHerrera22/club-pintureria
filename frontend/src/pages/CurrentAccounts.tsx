@@ -20,6 +20,13 @@ interface AccountPainter {
 interface Account {
   id: string;
   active: boolean;
+  alDia: boolean;
+  discountsEnabled: boolean;
+  termsEnabled: boolean;
+  otherBenefitsEnabled: boolean;
+  canRedeemProducts: boolean;
+  cuit: string | null;
+  razonSocial: string;
   notes: string | null;
   createdAt: string;
   createdByName: string | null;
@@ -112,6 +119,11 @@ function EditModal({
   const { toast } = useToast();
   const [newPainterDni, setNewPainterDni] = useState('');
   const [active, setActive] = useState(account.active);
+  const [alDia, setAlDia] = useState(account.alDia);
+  const [discountsEnabled, setDiscountsEnabled] = useState(account.discountsEnabled);
+  const [termsEnabled, setTermsEnabled] = useState(account.termsEnabled);
+  const [otherBenefitsEnabled, setOtherBenefitsEnabled] = useState(account.otherBenefitsEnabled);
+  const [canRedeemProducts, setCanRedeemProducts] = useState(account.canRedeemProducts);
   const [notes, setNotes] = useState(account.notes ?? '');
   const [observation, setObservation] = useState('');
   const [changeActive, setChangeActive] = useState(false);
@@ -121,7 +133,8 @@ function EditModal({
   const changedPainter = newPainterDni.trim() !== '';
   const changedActive = changeActive && active !== account.active;
   const changedNotes = notes !== (account.notes ?? '');
-  const hasChanges = changedPainter || changedActive || changedNotes;
+  const changedBenefits = mode === 'admin' && (alDia !== account.alDia || discountsEnabled !== account.discountsEnabled || termsEnabled !== account.termsEnabled || otherBenefitsEnabled !== account.otherBenefitsEnabled || canRedeemProducts !== account.canRedeemProducts);
+  const hasChanges = changedPainter || changedActive || changedNotes || changedBenefits;
 
   const submit = async () => {
     setError('');
@@ -147,6 +160,7 @@ function EditModal({
           ...(changedPainter ? { newPainterDni: newPainterDni.trim() } : {}),
           ...(changedActive ? { active } : {}),
           ...(changedNotes ? { notes: notes.trim() } : {}),
+          ...(changedBenefits ? { alDia, discountsEnabled, termsEnabled, otherBenefitsEnabled, canRedeemProducts } : {}),
         });
         toast('success', 'Cuenta corriente actualizada');
       } else {
@@ -202,6 +216,21 @@ function EditModal({
               <option value="false">Inactiva (deja de acumular)</option>
             </select>
           </div>
+
+          {mode === 'admin' && (
+            <div className="rounded-lg border border-gray-200 p-3 space-y-3">
+              <p className="text-sm font-semibold text-gray-800">Estado y beneficios (independientes)</p>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>Cuenta al día</span>
+                <input type="checkbox" checked={alDia} onChange={(e) => setAlDia(e.target.checked)} />
+              </label>
+              <p className="text-xs text-gray-500">Cambiar este estado no suspende beneficios automáticamente.</p>
+              <label className="flex items-center justify-between gap-3 text-sm"><span>Descuentos</span><input type="checkbox" checked={discountsEnabled} onChange={(e) => setDiscountsEnabled(e.target.checked)} /></label>
+              <label className="flex items-center justify-between gap-3 text-sm"><span>Plazos / financiación</span><input type="checkbox" checked={termsEnabled} onChange={(e) => setTermsEnabled(e.target.checked)} /></label>
+              <label className="flex items-center justify-between gap-3 text-sm"><span>Otros beneficios</span><input type="checkbox" checked={otherBenefitsEnabled} onChange={(e) => setOtherBenefitsEnabled(e.target.checked)} /></label>
+              <label className="flex items-center justify-between gap-3 text-sm"><span>Canje de productos</span><input type="checkbox" checked={canRedeemProducts} onChange={(e) => setCanRedeemProducts(e.target.checked)} /></label>
+            </div>
+          )}
 
           <div>
             <label className="label">Notas (opcional)</label>
@@ -288,7 +317,7 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
           Nueva cuenta corriente
         </h3>
         <p className="text-sm text-gray-500 mt-1">
-          En cada compra del cliente, el {alDia ? '70%' : '30%'} de los puntos van al cliente y el {alDia ? '30%' : '70%'} al pintor designado.
+          En cada compra se aplica el reparto de puntos configurado para cuentas corrientes. El estado “al día” no modifica ese reparto.
         </p>
 
         <div className="mt-4 space-y-4">
@@ -315,7 +344,7 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
             />
           </div>
           <div>
-            <label className="label">CUIT/CUIL *</label>
+            <label className="label">CUIT/CUIL (opcional)</label>
             <input
               type="text"
               value={cuit}
@@ -342,7 +371,7 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
               onChange={(e) => { setAlDia(e.target.value === 'true'); }}
               className="input"
             >
-              <option value="true">Sí - la cuenta está al día (tiene descuentos, plazas y beneficios)</option>
+              <option value="true">Sí - la cuenta está al día</option>
               <option value="false">No - cuenta pendiente</option>
             </select>
           </div>
@@ -599,6 +628,13 @@ export default function CurrentAccounts() {
                     </span>
                   </div>
 
+                  <div className="flex flex-wrap gap-1.5 text-xs">
+                    <span className={cn('rounded-full px-2 py-0.5', a.alDia ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>{a.alDia ? 'Al día' : 'No al día'}</span>
+                    <span className={cn('rounded-full px-2 py-0.5', a.canRedeemProducts ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600')}>{a.canRedeemProducts ? 'Canje habilitado' : 'Canje suspendido'}</span>
+                    {!a.discountsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Descuentos suspendidos</span>}
+                    {!a.termsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Plazos suspendidos</span>}
+                    {!a.otherBenefitsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Otros suspendidos</span>}
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="bg-primary-50 rounded-lg p-3">
                       <p className="text-xs text-primary-700 font-medium flex items-center gap-1">
