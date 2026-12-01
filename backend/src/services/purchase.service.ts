@@ -227,13 +227,14 @@ export class PurchaseService {
       const finalPoints = pointsResult.totalPoints;
 
       // 11b. Cuenta corriente: si el cliente tiene una cuenta activa con pintor
-      //      designado, el 70% del total de puntos va al cliente y el 30% al pintor.
+      //      designado, se usan los porcentajes configurados (default 70/30).
       const currentAccount = await tx.currentAccount.findUnique({
         where: { clientUserId: client.id },
         include: { painter: { select: { id: true, firstName: true, lastName: true, dni: true, phone: true } } },
       });
       const hasPainter = !!(currentAccount?.active && currentAccount.painter);
-      const { clientPoints, painterPoints } = splitPoints(finalPoints, hasPainter);
+      const { clientPercent, painterPercent } = hasPainter ? await SystemConfigService.getCurrentAccountPointsSplit() : { clientPercent: 70, painterPercent: 30 };
+      const { clientPoints, painterPoints } = splitPoints(finalPoints, hasPainter, { clientPercent, painterPercent });
       const painterUser = hasPainter ? currentAccount!.painter : null;
 
       // 12. Generar número de comprobante.

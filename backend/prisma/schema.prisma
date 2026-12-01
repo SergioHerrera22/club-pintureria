@@ -475,6 +475,12 @@ model SaleRevision {
 /// el pintor designado cobra el 30% de los puntos de cada venta (el cliente el 70%).
 model CurrentAccount {
   id             String   @id @default(cuid())
+  /// CUIT/CUIT de la empresa/comercio dueño de la cuenta corriente
+  cuit           String   @unique
+  /// Razón social / nombre comercial
+  razonSocial    String
+  /// Indica si la cuenta está al día para optar a premios y beneficios
+  alDia          Boolean  @default(false)
   /// Cliente dueño de la cuenta corriente
   clientUserId   String   @unique
   /// Pintor designado (recibe el 30% de los puntos de cada venta). Puede cambiar
@@ -493,6 +499,7 @@ model CurrentAccount {
 
   @@index([painterUserId])
   @@index([active])
+  @@index([cuit])
 }
 
 /// Solicitud de corrección de una cuenta corriente hecha por cajera/vendedor.
@@ -658,4 +665,9 @@ enum PurchaseStatus {
   COMPLETADA
   CANCELADA
   DEVUELTA
+}
+
+enum PointsSplitRatio {
+  SETENTA_TREINTA  // 70% cliente / 30% pintor (predeterminado)
+  PERSONALIZADA    // Porcentaje configurable
 }

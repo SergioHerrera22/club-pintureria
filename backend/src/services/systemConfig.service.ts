@@ -13,6 +13,8 @@ export const SYSTEM_CONFIG_KEYS = [
   'support_email',
   'support_phone',
   'whatsapp_templates',
+  'current_account_points_split',    // JSON: { clientPercent: number, painterPercent: number }
+  'current_account_al_dia_benefits',  // JSON: { discounts: boolean, plazas: boolean, ... }
 ] as const;
 
 export type SystemConfigKey = (typeof SYSTEM_CONFIG_KEYS)[number];
@@ -186,6 +188,16 @@ export class SystemConfigService {
     const c = await this.get<{ days: number }>('points_expiry_warning_days', { days: 7 });
     const days = Number(c.days) || 7;
     return days > 0 ? days : 7;
+  }
+
+  static async getCurrentAccountPointsSplit(): Promise<{ clientPercent: number; painterPercent: number }> {
+    const c = await this.get<{ clientPercent: number; painterPercent: number }>('current_account_points_split', { clientPercent: 70, painterPercent: 30 });
+    return { clientPercent: Number(c.clientPercent) || 70, painterPercent: Number(c.painterPercent) || 30 };
+  }
+
+  static async getCurrentAccountAlDiaBenefits(): Promise<{ discounts: boolean; plazas: boolean; otros: boolean }> {
+    const c = await this.get<{ discounts: boolean; plazas: boolean; otros: boolean }>('current_account_al_dia_benefits', { discounts: true, plazas: true, otros: true });
+    return { discounts: c.discounts !== undefined ? c.discounts : true, plazas: c.plazas !== undefined ? c.plazas : true, otros: c.otros !== undefined ? c.otros : true };
   }
 
   static async hasBirthdayBonusAwardedThisYear(userId: string): Promise<boolean> {

@@ -4,13 +4,17 @@ import { resolveBranchScope, NO_BRANCH } from '../middleware/auth';
 import { SaleRevisionStatus, Prisma } from '@prisma/client';
 
 /**
- * Reparto de puntos para ventas de cuenta corriente: el 70% del total va al
- * cliente (redondeo hacia abajo) y el 30% restante al pintor designado.
+ * Reparto de puntos para ventas de cuenta corriente.
+ * Usa el porcentaje configurable desde systemConfig.
+ * Si no hay configuración, usa el default 70% cliente / 30% pintor.
  */
-export function splitPoints(total: number, hasPainter: boolean): { clientPoints: number; painterPoints: number } {
+export async function splitPoints(total: number, hasPainter: boolean, ctx?: { clientPercent?: number; painterPercent?: number }): Promise<{ clientPoints: number; painterPoints: number }> {
   if (!hasPainter || total <= 0) return { clientPoints: total, painterPoints: 0 };
-  const clientPoints = Math.floor(total * 0.7);
-  return { clientPoints, painterPoints: total - clientPoints };
+  const { clientPercent = 70, painterPercent = 30 } = ctx ?? {};
+  const clientPoints = Math.floor(total * (clientPercent / 100));
+  // Ajustar para que la suma total sea exacta
+  const painterPoints = total - clientPoints;
+  return { clientPoints, painterPoints };
 }
 
 interface UserBrief {
@@ -23,6 +27,9 @@ interface UserBrief {
 interface CreateAccountDTO {
   clientDni: string;
   painterDni: string;
+  cuit?: string;
+  razonSocial?: string;
+  alDia?: boolean;
   notes?: string;
 }
 
@@ -38,8 +45,17 @@ const cleanDni = (dni: string) => dni.replace(/[.\-\s]/g, '');
 
 export class CurrentAccountService {
   /* ------------------------------------------------------------------ */
-  /* Helpers                                                             */
+  /* Config helpers                                                     */
   /* ------------------------------------------------------------------ */
+
+  private static async getPointsSplitConfig() {
+    const { clientPercent, painterPercent } = await SystemConfigService.getCurrentAccountPointsSplit();
+    return { clientPercent, painterPercent };
+  }
+
+  private static async getAlDiaBenefits() {
+    return await SystemConfigService.getCurrentAccountAlDiaBenefits();
+  }
 
   /** Busca el usuario pintor por DNI: debe ser un CLIENTE activo */
   private static async resolvePaintersUser(dni: string): Promise<{ id: string; firstName: string; lastName: string; dni: string }> {
@@ -227,8 +243,13 @@ export class CurrentAccountService {
     const painter = await this.resolvePaintersUser(payload.painterDni);
     if (painter.id === client.id) throw new AppError(400, 'El cliente y el pintor no pueden ser la misma persona');
 
+    const { clientPercent, painterPercent } = await this.getPointsSplitConfig();
+
     const account = await prisma.currentAccount.create({
       data: {
+        cuit: payload.cuit,
+        razonSocial: payload.razonSocial,
+        alDia: payload.alDia ?? false,
         clientUserId: client.id,
         painterUserId: painter.id,
         active: true,
@@ -245,13 +266,13 @@ export class CurrentAccountService {
             userId: client.id,
             type: 'CURRENT_ACCOUNT_CREATED',
             title: 'Cuenta corriente creada',
-            message: `Tu cuenta corriente ya está activa. En cada compra, el 70% de los puntos es tuyo y el 30% para ${painter.firstName} ${painter.lastName}.`,
+            message: `Tu cuenta corriente ${payload.razonSocial || ''} ya está ${account.alDia ? 'al día' : 'pendiente'}. En cada compra, ${clientPercent}% de los puntos es tuyo y el ${painterPercent}% para ${painter.firstName} ${painter.lastName}.`,
           },
           {
             userId: painter.id,
             type: 'CURRENT_ACCOUNT_CREATED',
             title: 'Fuiste designado pintor',
-            message: `${client.firstName} ${client.lastName} te designó como pintor de su cuenta corriente. Recibirás el 30% de los puntos de cada compra.`,
+            message: `${client.firstName} ${client.lastName} te designó como pintor de su cuenta corriente. Recibirás el ${painterPercent}% de los puntos de cada compra.`,
           },
         ],
       });
@@ -262,6 +283,9 @@ export class CurrentAccountService {
     return {
       account: {
         id: account.id,
+        cuit: account.cuit,
+        razonSocial: account.razonSocial,
+        alDia: account.alDia,
         client: { name: `${client.firstName} ${client.lastName}`, dni: client.dni },
         painter: { name: `${painter.firstName} ${painter.lastName}`, dni: painter.dni },
         active: true,

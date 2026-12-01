@@ -388,6 +388,15 @@ async function main() {
     });
   }
   
+  // Initialize system config for current accounts
+  await prisma.systemConfig.createMany({
+    data: [
+      { key: 'current_account_points_split', value: JSON.stringify({ clientPercent: 70, painterPercent: 30 }) },
+      { key: 'current_account_al_dia_benefits', value: JSON.stringify({ discounts: true, plazas: true, otros: true }) },
+    ],
+    skipDuplicates: true,
+  });
+
   console.log('✅ Database seeded successfully!');
   console.log('👤 Admin: admin@clubpintureria.com / 123456');
   console.log('👤 Cajera: cajera@clubpintureria.com / 123456');

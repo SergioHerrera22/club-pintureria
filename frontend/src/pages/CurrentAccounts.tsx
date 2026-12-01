@@ -247,6 +247,9 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   const { toast } = useToast();
   const [clientDni, setClientDni] = useState('');
   const [painterDni, setPainterDni] = useState('');
+  const [cuit, setCuit] = useState('');
+  const [razonSocial, setRazonSocial] = useState('');
+  const [alDia, setAlDia] = useState(false);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -263,6 +266,9 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
       await api.post('/current-accounts', {
         clientDni: clientDni.trim(),
         painterDni: painterDni.trim(),
+        cuit: cuit.trim() || undefined,
+        razonSocial: razonSocial.trim() || undefined,
+        alDia,
         notes: notes.trim() || undefined,
       });
       toast('success', 'Cuenta corriente creada');
@@ -282,7 +288,7 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
           Nueva cuenta corriente
         </h3>
         <p className="text-sm text-gray-500 mt-1">
-          En cada compra del cliente, el 70% de los puntos van al cliente y el 30% al pintor designado.
+          En cada compra del cliente, el {alDia ? '70%' : '30%'} de los puntos van al cliente y el {alDia ? '30%' : '70%'} al pintor designado.
         </p>
 
         <div className="mt-4 space-y-4">
@@ -307,6 +313,38 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
               className="input"
               placeholder="DNI del pintor (debe estar registrado como cliente)"
             />
+          </div>
+          <div>
+            <label className="label">CUIT/CUIL *</label>
+            <input
+              type="text"
+              value={cuit}
+              onChange={(e) => setCuit(e.target.value)}
+              className="input"
+              placeholder="20-33445566-1"
+            />
+            <p className="text-xs text-gray-400 mt-1">Formato: XX-XXXXXXX-X</p>
+          </div>
+          <div>
+            <label className="label">Razón social</label>
+            <input
+              type="text"
+              value={razonSocial}
+              onChange={(e) => setRazonSocial(e.target.value)}
+              className="input"
+              placeholder="Nombre comercial de la empresa"
+            />
+          </div>
+          <div>
+            <label className="label">Cuenta al día</label>
+            <select
+              value={String(alDia)}
+              onChange={(e) => { setAlDia(e.target.value === 'true'); }}
+              className="input"
+            >
+              <option value="true">Sí - la cuenta está al día (tiene descuentos, plazas y beneficios)</option>
+              <option value="false">No - cuenta pendiente</option>
+            </select>
           </div>
           <div>
             <label className="label">Notas (opcional)</label>
@@ -592,6 +630,28 @@ export default function CurrentAccounts() {
                   )}
 
                   {a.notes && <p className="text-xs text-gray-500 bg-gray-50 rounded px-2 py-1.5">{a.notes}</p>}
+
+                  {a.cuit && (
+                    <div className="text-sm text-gray-600">
+                      <p className="font-medium">CUIT</p>
+                      <p className="text-gray-800">{a.cuit}</p>
+                    </div>
+                  )}
+
+                  {a.razonSocial && (
+                    <div className="text-sm text-gray-600">
+                      <p className="font-medium">Razón social</p>
+                      <p className="text-gray-800">{a.razonSocial}</p>
+                    </div>
+                  )}
+
+                  {a.alDia !== undefined && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <span className={cn('rounded px-2 py-1 text-xs font-medium', a.alDia ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600')}>
+                        {a.alDia ? 'Al día' : 'Pendiente'}
+                      </span>
+                    </div>
+                  )}
 
                   {a.recentPurchases.length > 0 && (
                     <div>
