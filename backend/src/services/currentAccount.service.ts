@@ -38,6 +38,11 @@ interface RequestEditDTO {
   newPainterDni?: string;
   active?: boolean;
   notes?: string;
+  alDia?: boolean;
+  discountsEnabled?: boolean;
+  termsEnabled?: boolean;
+  otherBenefitsEnabled?: boolean;
+  canRedeemProducts?: boolean;
   observation?: string;
 }
 
@@ -184,6 +189,13 @@ export class CurrentAccountService {
       accounts: accounts.map(a => ({
         id: a.id,
         active: a.active,
+        alDia: a.alDia,
+        discountsEnabled: a.discountsEnabled,
+        termsEnabled: a.termsEnabled,
+        otherBenefitsEnabled: a.otherBenefitsEnabled,
+        canRedeemProducts: a.canRedeemProducts,
+        cuit: a.cuit,
+        razonSocial: a.razonSocial,
         notes: a.notes,
         createdAt: a.createdAt,
         createdByName: a.createdBy ? `${a.createdBy.firstName} ${a.createdBy.lastName}` : null,
@@ -248,8 +260,8 @@ export class CurrentAccountService {
 
     const account = await prisma.currentAccount.create({
       data: {
-        cuit: payload.cuit ?? '',
-        razonSocial: payload.razonSocial ?? '',
+        cuit: payload.cuit?.trim() || null,
+        razonSocial: payload.razonSocial?.trim() || '',
         alDia: payload.alDia ?? false,
         clientUserId: client.id,
         painterUserId: painter.id,
@@ -300,10 +312,10 @@ export class CurrentAccountService {
 
   private static async applyChanges(
     accountId: string,
-    changes: { newPainterDni?: string; active?: boolean; notes?: string },
+    changes: { newPainterDni?: string; active?: boolean; notes?: string; alDia?: boolean; discountsEnabled?: boolean; termsEnabled?: boolean; otherBenefitsEnabled?: boolean; canRedeemProducts?: boolean },
   ) {
     const account = await this.getAccountOrThrow(accountId);
-    const data: { painterUserId?: string | null; active?: boolean; notes?: string | null } = {};
+    const data: { painterUserId?: string | null; active?: boolean; notes?: string | null; alDia?: boolean; discountsEnabled?: boolean; termsEnabled?: boolean; otherBenefitsEnabled?: boolean; canRedeemProducts?: boolean } = {};
 
     if (changes.newPainterDni) {
       const painter = await this.resolvePaintersUser(changes.newPainterDni);
@@ -313,6 +325,11 @@ export class CurrentAccountService {
     }
     if (typeof changes.active === 'boolean') data.active = changes.active;
     if (typeof changes.notes === 'string') data.notes = changes.notes || null;
+    if (typeof changes.alDia === 'boolean') data.alDia = changes.alDia;
+    if (typeof changes.discountsEnabled === 'boolean') data.discountsEnabled = changes.discountsEnabled;
+    if (typeof changes.termsEnabled === 'boolean') data.termsEnabled = changes.termsEnabled;
+    if (typeof changes.otherBenefitsEnabled === 'boolean') data.otherBenefitsEnabled = changes.otherBenefitsEnabled;
+    if (typeof changes.canRedeemProducts === 'boolean') data.canRedeemProducts = changes.canRedeemProducts;
 
     if (Object.keys(data).length === 0) throw new AppError(400, 'No hay campos para modificar');
 
