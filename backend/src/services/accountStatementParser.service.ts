@@ -234,7 +234,7 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
 
     const movement = parseMovement(line, page, sequence + 1);
     if (!movement) {
-      if (/^\d{2}\\/\d{2}\\/\d{4}\s+/.test(line)) result.errors.push(`No se pudo interpretar un movimiento de la página ${page}: ${line.slice(0, 120)}`);
+      if (/^\d{2}\/\d{2}\/\d{4}\s+/.test(line)) result.errors.push(`No se pudo interpretar un movimiento de la página ${page}: ${line.slice(0, 120)}`);
       continue;
     }
     sequence += 1;
