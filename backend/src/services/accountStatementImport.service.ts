@@ -116,7 +116,7 @@ export class AccountStatementImportService {
         accountName: parsed.accountName, accountNumber: parsed.accountNumber, extractedCuit: parsed.cuit,
         reportDate: parsed.reportDate?.toISOString() ?? null, periodFrom: parsed.periodFrom?.toISOString() ?? null,
         periodTo: parsed.periodTo?.toISOString() ?? null, pageCount: parsed.pageCount,
-        openingBalance: parsed.openingBalance, totalDebits: parsed.totalDebits, totalCredits: parsed.totalCredits,
+        openingBalance: parsed.openingBalance, openingDebits: parsed.openingDebits, openingCredits: parsed.openingCredits,\n        totalDebits: parsed.totalDebits, totalCredits: parsed.totalCredits,
         closingBalance: parsed.closingBalance, calculatedBalance: parsed.calculatedBalance, difference: parsed.difference,
         movementCount: parsed.movements.length, errors, warnings: parsed.warnings, isHistorical,
         latestConfirmedImportId: latest?.id ?? null, latestConfirmedReportDate: latest?.reportDate?.toISOString() ?? null,
