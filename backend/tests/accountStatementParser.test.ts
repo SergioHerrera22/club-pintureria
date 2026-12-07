@@ -26,7 +26,8 @@ test('extrae movimientos de todas las páginas y conserva tipos de comprobante',
   assert.equal(parsed.movements[1].documentType, 'CH');
   assert.equal(parsed.movements[2].documentType, 'RC X');
   assert.equal(parsed.closingBalance, '1744180.05');
-  assert.equal(parsed.difference, '0.00');\n  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.difference, '0.00');
+  assert.deepEqual(parsed.errors, []);
 });
 
 test('marca como error un saldo acumulado inconsistente', () => {
