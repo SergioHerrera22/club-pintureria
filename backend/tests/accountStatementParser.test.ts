@@ -32,7 +32,7 @@ test('extrae movimientos de todas las páginas y conserva tipos de comprobante',
 
 test('marca como error un saldo acumulado inconsistente', () => {
   const invalid = [...header];
-  invalid[5] = '02/09/2026 FC A 00006 00008182 001/001 02/10/2026 (30) 158,267.29 0.00 1,744,180.06';
+  invalid[5] = '02/09/2026 FC A 00006 00008182 001/001 02/10/2026 (30) 158,267.29 0.00 1,744,180.07';
   const parsed = parseStatementText([invalid, secondPage]);
   assert.ok(parsed.errors.some(error => error.includes('saldo no coincide')));
 });
