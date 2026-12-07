@@ -55,3 +55,10 @@ test('acepta un estado de cuenta sin movimientos del período si los saldos conc
   assert.equal(parsed.movements.length, 0);
   assert.deepEqual(parsed.errors, []);
 });
+
+test('detecta una numeración de página interrumpida', () => {
+  const wrongPage = [...secondPage];
+  wrongPage[0] = 'Fecha 22/10/2026 Página 3';
+  const parsed = parseStatementText([header, wrongPage]);
+  assert.ok(parsed.errors.some(error => error.includes('numeración del PDF no coincide')));
+});
