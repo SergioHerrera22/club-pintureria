@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { prisma } from '../config/prisma';
 import { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler';
 import { extractStatementPdf } from './accountStatementParser.service';
 
@@ -113,6 +114,7 @@ export class AccountStatementImportService {
         orderBy: { reportDate: 'desc' }, select: { id: true, reportDate: true },
       });
       const isHistorical = Boolean(latest?.reportDate && parsed.reportDate && parsed.reportDate.getTime() < latest.reportDate.getTime());
+      const sameDateVersion = parsed.reportDate ? await prisma.accountStatementImport.findFirst({ where: { accountId: record.accountId, status: 'CONFIRMADO', reportDate: parsed.reportDate, id: { not: importId } }, select: { id: true, sha256: true } }) : null;
       const validation = {
         accountName: parsed.accountName, accountNumber: parsed.accountNumber, extractedCuit: parsed.cuit,
         reportDate: parsed.reportDate?.toISOString() ?? null, periodFrom: parsed.periodFrom?.toISOString() ?? null,
@@ -122,6 +124,7 @@ export class AccountStatementImportService {
         closingBalance: parsed.closingBalance, calculatedBalance: parsed.calculatedBalance, difference: parsed.difference,
         movementCount: parsed.movements.length, errors, warnings: parsed.warnings, isHistorical,
         latestConfirmedImportId: latest?.id ?? null, latestConfirmedReportDate: latest?.reportDate?.toISOString() ?? null,
+        sameDateVersion: sameDateVersion ? { importId: sameDateVersion.id, sha256: sameDateVersion.sha256 } : null,
       };
       await prisma.$transaction(async tx => {
         await tx.accountStatementMovement.deleteMany({ where: { importId } });
@@ -150,6 +153,93 @@ export class AccountStatementImportService {
       if (error instanceof AppError) throw error;
       throw new AppError(422, 'No se pudo interpretar el PDF. La importación quedó observada y no modifica el saldo vigente.');
     }
+  }
+
+
+  static async listImports(accountId?: string) {
+    return prisma.accountStatementImport.findMany({
+      where: accountId ? { accountId } : undefined,
+      orderBy: [{ reportDate: 'desc' }, { createdAt: 'desc' }],
+      include: { account: { select: { id: true, razonSocial: true, cuit: true } }, snapshot: true },
+      take: 500,
+    });
+  }
+
+  static async confirm(importId: string, confirmedById: string, acknowledgeSameDate = false) {
+    return prisma.$transaction(async tx => {
+      const record = await tx.accountStatementImport.findUnique({
+        where: { id: importId },
+        include: { movements: { orderBy: { sequence: 'asc' } } },
+      });
+      if (!record) throw new AppError(404, 'No se encontró la importación.');
+      if (record.status !== 'VALIDADO') throw new AppError(409, 'Solo se puede confirmar una importación validada. Revisá los errores o advertencias primero.');
+      if (record.isHistorical) throw new AppError(409, 'Este estado de cuenta es histórico. Se conserva para consulta y no puede reemplazar el estado vigente.');
+      if (!record.reportDate || !record.periodFrom || !record.periodTo || !record.movements.length) {
+        throw new AppError(409, 'La importación no tiene todos los datos obligatorios para confirmar.');
+      }
+      const validation = record.validation as Record<string, any> | null;
+      if (!validation || !Array.isArray(validation.errors) || validation.errors.length) {
+        throw new AppError(409, 'La validación del PDF no está completa o contiene errores.');
+      }
+      const latest = await tx.accountStatementImport.findFirst({
+        where: { accountId: record.accountId, status: 'CONFIRMADO', reportDate: { not: null } },
+        orderBy: { reportDate: 'desc' },
+        select: { id: true, reportDate: true },
+      });
+      if (latest?.reportDate && record.reportDate.getTime() < latest.reportDate.getTime()) {
+        throw new AppError(409, 'Hay un estado de cuenta más reciente confirmado. Esta versión debe quedar como histórica.');
+      }
+      const sameDate = latest?.reportDate?.getTime() === record.reportDate.getTime();
+      if (sameDate && !acknowledgeSameDate) {
+        throw new AppError(409, 'Ya existe una versión confirmada con la misma fecha. Compará ambas versiones y confirmá expresamente si corresponde reemplazarla.', { existingImportId: latest?.id });
+      }
+
+      const snapshotData = {
+        openingBalance: validation.openingBalance,
+        totalDebits: validation.totalDebits,
+        totalCredits: validation.totalCredits,
+        closingBalance: validation.closingBalance,
+        calculatedBalance: validation.calculatedBalance,
+        difference: validation.difference,
+        movementCount: record.movements.length,
+        pageCount: Number(validation.pageCount),
+        isValid: true,
+      };
+      if (Object.values(snapshotData).some(value => value === null || value === undefined)) {
+        throw new AppError(409, 'Faltan importes o metadatos del estado de cuenta para crear el saldo confirmado.');
+      }
+      await tx.accountStatementSnapshot.upsert({
+        where: { importId },
+        create: { importId, ...snapshotData },
+        update: snapshotData,
+      });
+      return tx.accountStatementImport.update({
+        where: { id: importId },
+        data: { status: 'CONFIRMADO', confirmedAt: new Date(), confirmedById },
+        include: { snapshot: true },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  static async reject(importId: string, reason: string) {
+    const record = await prisma.accountStatementImport.findUnique({ where: { id: importId } });
+    if (!record) throw new AppError(404, 'No se encontró la importación.');
+    if (record.status === 'CONFIRMADO') throw new AppError(409, 'No se puede rechazar una importación ya confirmada.');
+    if (reason.trim().length < 5) throw new AppError(400, 'Indicá un motivo de rechazo de al menos 5 caracteres.');
+    return prisma.accountStatementImport.update({
+      where: { id: importId },
+      data: { status: 'RECHAZADO', rejectionReason: reason.trim() },
+    });
+  }
+
+  static async download(importId: string) {
+    const record = await prisma.accountStatementImport.findUnique({
+      where: { id: importId },
+      select: { storageKey: true, originalName: true },
+    });
+    if (!record) throw new AppError(404, 'No se encontró la importación.');
+    const buffer = await fs.readFile(path.join(storageDirectory(), record.storageKey));
+    return { buffer, originalName: record.originalName };
   }
 
   static async getImport(importId: string) {

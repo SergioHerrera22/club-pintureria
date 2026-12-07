@@ -4,9 +4,9 @@ import * as controller from '../controllers/accountStatementImport.controller';
 
 const router = Router();
 
-// Los estados de cuenta contienen información financiera sensible: solo ADMIN.
+// Los estados de cuenta contienen información financiera sensible: solo ADMIN.\nrouter.get('/', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.listStatements);
 router.get('/:id', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.getStatement);
-router.post('/:id/process', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.processStatement);
+router.post('/:id/confirm', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.confirmStatement);\nrouter.post('/:id/reject', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.rejectStatement);\nrouter.get('/:id/file', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.downloadStatement);\nrouter.post('/:id/process', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.processStatement);
 router.post(
   '/:accountId/upload',
   authenticate,
