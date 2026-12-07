@@ -204,7 +204,6 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
         const initialBalance = amount(values[values.length - 1][0]);
         result.openingBalance = initialBalance;
         result.openingDebits = initialDebit;
-        result.openingDebits = initialDebit;
         result.openingCredits = initialCredit;
         previousBalance = cents(initialBalance);
         calculated = previousBalance;

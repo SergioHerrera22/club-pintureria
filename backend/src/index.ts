@@ -117,8 +117,8 @@ app.use('/api/challenges', challengeRoutes);
 app.use('/api/benefits', benefitRoutes);
 app.use('/api/system-config', systemConfigRoutes);
 app.use('/api/campaigns', campaignRoutes);
-app.use('/api/current-accounts', currentAccountRoutes);
 app.use('/api/current-accounts/statements', accountStatementImportRoutes);
+app.use('/api/current-accounts', currentAccountRoutes);
 
 // Servir el frontend (SPA) DESPUÉS de las rutas API y ANTES del 404
 if (frontendDist) {

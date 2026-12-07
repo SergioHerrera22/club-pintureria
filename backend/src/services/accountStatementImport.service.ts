@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 import { prisma } from '../config/prisma';
+import { Prisma } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler';
 import { extractStatementPdf } from './accountStatementParser.service';
 
@@ -97,7 +98,7 @@ export class AccountStatementImportService {
       throw new AppError(409, 'Esta importación ya fue cerrada y no puede volver a procesarse.');
     }
 
-    await prisma.accountStatementImport.update({ where: { id: importId }, data: { status: 'PROCESANDO', validation: null } });
+    await prisma.accountStatementImport.update({ where: { id: importId }, data: { status: 'PROCESANDO', validation: Prisma.DbNull } });
     try {
       const buffer = await fs.readFile(path.join(storageDirectory(), record.storageKey));
       const parsed = await extractStatementPdf(buffer);
