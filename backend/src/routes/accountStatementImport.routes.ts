@@ -5,6 +5,8 @@ import * as controller from '../controllers/accountStatementImport.controller';
 const router = Router();
 
 // Los estados de cuenta contienen información financiera sensible: solo ADMIN.
+router.get('/:id', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.getStatement);
+router.post('/:id/process', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.processStatement);
 router.post(
   '/:accountId/upload',
   authenticate,

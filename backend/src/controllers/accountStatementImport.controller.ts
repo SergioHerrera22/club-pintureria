@@ -3,6 +3,14 @@ import { AuthRequest } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import { AccountStatementImportService } from '../services/accountStatementImport.service';
 
+export const processStatement = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try { res.json(await AccountStatementImportService.process(req.params.id)); } catch (error) { next(error); }
+};
+
+export const getStatement = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try { res.json(await AccountStatementImportService.getImport(req.params.id)); } catch (error) { next(error); }
+};
+
 export const uploadStatement = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) throw new AppError(401, 'No autenticado');
