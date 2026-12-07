@@ -5,7 +5,7 @@ import api from '../lib/api';
 import { useToast } from '../components/Toast';
 
 type Account = { id: string; razonSocial: string; client: { name: string; dni: string } };
-type Row = { id: string; accountId: string; originalName: string; status: string; reportDate: string|null; createdAt: string; isHistorical: boolean; account: { razonSocial: string }; validation?: any; movements?: any[] };
+type Row = { id: string; accountId: string; originalName: string; status: string; reportDate: string|null; createdAt: string; isHistorical: boolean; account: { razonSocial: string }; snapshot?: { closingBalance: string } | null; validation?: any; movements?: any[] };
 const date = (v:any) => v ? new Date(v).toLocaleDateString('es-AR') : '—';
 const money = (v:any) => v == null ? '—' : new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format(Number(v));
 const labels:Record<string,string> = {SUBIDO:'Subido',PROCESANDO:'Procesando',VALIDADO:'Validado',OBSERVADO:'Observado',CONFIRMADO:'Confirmado',RECHAZADO:'Rechazado'};
@@ -29,9 +29,14 @@ export default function AccountStatements() {
  const reject=async(row:Row)=>{const reason=window.prompt('Motivo del rechazo (mínimo 5 caracteres):');if(!reason)return;setBusy(row.id);try{await api.post('/current-accounts/statements/'+row.id+'/reject',{reason});toast('success','Importación rechazada.');setDetail(null);await load();}catch(e:any){setError(e.response?.data?.error||'No se pudo rechazar.');}finally{setBusy('');}};
  const download=async(row:Row)=>{try{const r=await api.get('/current-accounts/statements/'+row.id+'/file',{responseType:'blob'});const u=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=u;a.download=row.originalName;a.click();URL.revokeObjectURL(u);}catch(e:any){setError(e.response?.data?.error||'No se pudo descargar.');}};
  const visible=rows.filter(r=>!accountId||r.accountId===accountId);
+ const confirmed=visible.filter(r=>r.status==='CONFIRMADO'&&r.snapshot);
+ const totalDebtCents=confirmed.reduce((sum,r)=>sum+Math.round(Number(r.snapshot?.closingBalance||0)*100),0);
+ const accountsWithBalance=new Set(confirmed.filter(r=>Number(r.snapshot?.closingBalance||0)>0).map(r=>r.accountId)).size;
+ const observed=visible.filter(r=>r.status==='OBSERVADO').length;
  return <div className="space-y-6">
   <div><Link to="/current-accounts" className="inline-flex items-center gap-2 text-sm text-primary-700 hover:underline"><ArrowLeft className="h-4 w-4"/> Volver</Link><div className="mt-2 flex items-center justify-between"><div><h1 className="text-2xl font-bold">Estados de cuenta</h1><p className="text-sm text-gray-500">Importación, validación e historial de PDFs.</p></div><button onClick={()=>void load()} className="btn-secondary inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Actualizar</button></div></div>
   {error&&<p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo consolidado importado</p><p className="mt-1 text-xl font-bold">{money(totalDebtCents/100)}</p></div><div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas con saldo positivo</p><p className="mt-1 text-xl font-bold">{accountsWithBalance}</p></div><div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Importaciones observadas</p><p className="mt-1 text-xl font-bold">{observed}</p></div><div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Deuda vencida</p><p className="mt-1 text-sm font-semibold">No determinable con imputación actual</p></div></div>
   <section className="rounded-xl border bg-white p-4 space-y-3"><h2 className="font-semibold">Importar estado de cuenta</h2><div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
    <label><span className="label">Cuenta corriente</span><select className="input" value={accountId} onChange={e=>setAccountId(e.target.value)}>{accounts.map(a=><option key={a.id} value={a.id}>{a.razonSocial||a.client.name} · {a.client.dni}</option>)}</select></label>
    <label><span className="label">PDF (máximo 20 MB)</span><input className="input" type="file" accept="application/pdf,.pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
