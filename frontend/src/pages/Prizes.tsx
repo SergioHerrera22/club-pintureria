@@ -91,7 +91,7 @@ export default function Prizes() {
   const [clientLoading, setClientLoading] = useState(false);
   const [clientError, setClientError] = useState('');
   const [redeemLoading, setRedeemLoading] = useState<string | null>(null);
-  const [redeemSuccess, setRedeemSuccess] = useState<{ prizeName: string; pointsSpent: number; newBalance: number } | null>(null);
+  const [redeemSuccess, setRedeemSuccess] = useState<{ prizeName: string; pointsSpent: number; newBalance: number; message?: string } | null>(null);
   
   const form = useForm<PrizeForm>({
     resolver: zodResolver(prizeSchema),
