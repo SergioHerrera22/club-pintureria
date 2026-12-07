@@ -135,11 +135,11 @@ export class AccountStatementImportService {
           where: { id: importId },
           data: {
             reportDate: parsed.reportDate, periodFrom: parsed.periodFrom, periodTo: parsed.periodTo,
-            isHistorical, validation: validation as any, status: errors.length ? 'OBSERVADO' : 'VALIDADO',
+            isHistorical, validation: validation as any, status: errors.length || isHistorical ? 'OBSERVADO' : 'VALIDADO',
           },
         });
       });
-      return { importId, status: errors.length ? 'OBSERVADO' : 'VALIDADO', isHistorical, validation, movements: parsed.movements };
+      return { importId, status: errors.length || isHistorical ? 'OBSERVADO' : 'VALIDADO', isHistorical, validation, movements: parsed.movements };
     } catch (error) {
       await prisma.accountStatementImport.update({
         where: { id: importId },
@@ -161,4 +161,4 @@ export class AccountStatementImportService {
     if (!record) throw new AppError(404, 'No se encontró la importación.');
     return record;
   }
-}\n
+}
