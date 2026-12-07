@@ -116,7 +116,7 @@ export class AccountStatementImportService {
         orderBy: { reportDate: 'desc' }, select: { id: true, reportDate: true },
       });
       const isHistorical = Boolean(latest?.reportDate && parsed.reportDate && parsed.reportDate.getTime() < latest.reportDate.getTime());
-      const sameDateVersion = parsed.reportDate ? await prisma.accountStatementImport.findFirst({ where: { accountId: record.accountId, status: 'CONFIRMADO', reportDate: parsed.reportDate, id: { not: importId } }, select: { id: true, sha256: true } }) : null;
+      const sameDateVersion = parsed.reportDate ? await prisma.accountStatementImport.findFirst({ where: { accountId: record.accountId, status: 'CONFIRMADO', reportDate: parsed.reportDate, id: { not: importId } }, select: { id: true, sha256: true, originalName: true, validation: true } }) : null;
       const validation = {
         accountName: parsed.accountName, accountNumber: parsed.accountNumber, extractedCuit: parsed.cuit,
         reportDate: parsed.reportDate?.toISOString() ?? null, periodFrom: parsed.periodFrom?.toISOString() ?? null,
@@ -126,7 +126,7 @@ export class AccountStatementImportService {
         closingBalance: parsed.closingBalance, calculatedBalance: parsed.calculatedBalance, difference: parsed.difference,
         movementCount: parsed.movements.length, errors, warnings: parsed.warnings, isHistorical,
         latestConfirmedImportId: latest?.id ?? null, latestConfirmedReportDate: latest?.reportDate?.toISOString() ?? null,
-        sameDateVersion: sameDateVersion ? { importId: sameDateVersion.id, sha256: sameDateVersion.sha256 } : null,
+        sameDateVersion: sameDateVersion ? { importId: sameDateVersion.id, sha256: sameDateVersion.sha256, originalName: sameDateVersion.originalName, validation: sameDateVersion.validation } : null,
       };
       await prisma.$transaction(async tx => {
         await tx.accountStatementMovement.deleteMany({ where: { importId } });
