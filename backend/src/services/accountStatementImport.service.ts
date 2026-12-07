@@ -3,7 +3,6 @@ import fs from 'fs/promises';
 import path from 'path';
 import { prisma } from '../config/prisma';
 import { Prisma } from '@prisma/client';
-import { Prisma } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler';
 import { extractStatementPdf } from './accountStatementParser.service';
 

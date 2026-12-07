@@ -1,0 +1,50 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, FileUp, RefreshCw, Loader2, CheckCircle2, XCircle, Download } from 'lucide-react';
+import api from '../lib/api';
+import { useToast } from '../components/Toast';
+
+type Account = { id: string; razonSocial: string; client: { name: string; dni: string } };
+type Row = { id: string; accountId: string; originalName: string; status: string; reportDate: string|null; createdAt: string; isHistorical: boolean; account: { razonSocial: string }; validation?: any; movements?: any[] };
+const date = (v:any) => v ? new Date(v).toLocaleDateString('es-AR') : '—';
+const money = (v:any) => v == null ? '—' : new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS'}).format(Number(v));
+const labels:Record<string,string> = {SUBIDO:'Subido',PROCESANDO:'Procesando',VALIDADO:'Validado',OBSERVADO:'Observado',CONFIRMADO:'Confirmado',RECHAZADO:'Rechazado'};
+
+export default function AccountStatements() {
+ const {toast}=useToast();
+ const [accounts,setAccounts]=useState<Account[]>([]);
+ const [accountId,setAccountId]=useState('');
+ const [rows,setRows]=useState<Row[]>([]);
+ const [detail,setDetail]=useState<Row|null>(null);
+ const [file,setFile]=useState<File|null>(null);
+ const [busy,setBusy]=useState('');
+ const [error,setError]=useState('');
+ const [loading,setLoading]=useState(false);
+ const load=async()=>{setLoading(true);try{const a=await api.get('/current-accounts');const r=await api.get('/current-accounts/statements');setAccounts(a.data.accounts||[]);setRows(r.data||[]);setAccountId(v=>v||a.data.accounts?.[0]?.id||'');setError('');}catch(e:any){setError(e.response?.data?.error||'No se pudieron cargar los datos.');}finally{setLoading(false);}};
+ useEffect(()=>{void load();},[]);
+ const process=async(id:string)=>{setBusy(id);try{const r=await api.post('/current-accounts/statements/'+id+'/process');setDetail(r.data);await load();toast(r.data.status==='VALIDADO'?'success':'warning',r.data.status==='VALIDADO'?'PDF validado; todavía no cambia el saldo vigente.':'PDF observado; revisá los errores.');}catch(e:any){setError(e.response?.data?.error||'No se pudo procesar.');}finally{setBusy('');}};
+ const upload=async()=>{if(!file||!accountId)return;setBusy('upload');try{const r=await api.post('/current-accounts/statements/'+accountId+'/upload',file,{headers:{'Content-Type':'application/pdf','x-file-name':encodeURIComponent(file.name)},transformRequest:[d=>d],timeout:60000});setFile(null);await load();await process(r.data.import.id);}catch(e:any){setError(e.response?.data?.error||'No se pudo cargar el PDF.');}finally{setBusy('');}};
+ const open=async(id:string)=>{setBusy(id);try{const r=await api.get('/current-accounts/statements/'+id);setDetail(r.data);}catch(e:any){setError(e.response?.data?.error||'No se pudo abrir.');}finally{setBusy('');}};
+ const confirm=async(row:Row)=>{const same=!!row.validation?.sameDateVersion;if(!window.confirm(same?'Hay otra versión confirmada con la misma fecha. Revisá ambas y confirmá el reemplazo. ¿Continuar?':'¿Confirmar este estado como vigente?'))return;setBusy(row.id);try{await api.post('/current-accounts/statements/'+row.id+'/confirm',{acknowledgeSameDate:same});toast('success','Estado de cuenta confirmado.');setDetail(null);await load();}catch(e:any){setError(e.response?.data?.error||'No se pudo confirmar.');}finally{setBusy('');}};
+ const reject=async(row:Row)=>{const reason=window.prompt('Motivo del rechazo (mínimo 5 caracteres):');if(!reason)return;setBusy(row.id);try{await api.post('/current-accounts/statements/'+row.id+'/reject',{reason});toast('success','Importación rechazada.');setDetail(null);await load();}catch(e:any){setError(e.response?.data?.error||'No se pudo rechazar.');}finally{setBusy('');}};
+ const download=async(row:Row)=>{try{const r=await api.get('/current-accounts/statements/'+row.id+'/file',{responseType:'blob'});const u=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=u;a.download=row.originalName;a.click();URL.revokeObjectURL(u);}catch(e:any){setError(e.response?.data?.error||'No se pudo descargar.');}};
+ const visible=rows.filter(r=>!accountId||r.accountId===accountId);
+ return <div className="space-y-6">
+  <div><Link to="/current-accounts" className="inline-flex items-center gap-2 text-sm text-primary-700 hover:underline"><ArrowLeft className="h-4 w-4"/> Volver</Link><div className="mt-2 flex items-center justify-between"><div><h1 className="text-2xl font-bold">Estados de cuenta</h1><p className="text-sm text-gray-500">Importación, validación e historial de PDFs.</p></div><button onClick={()=>void load()} className="btn-secondary inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Actualizar</button></div></div>
+  {error&&<p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+  <section className="rounded-xl border bg-white p-4 space-y-3"><h2 className="font-semibold">Importar estado de cuenta</h2><div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+   <label><span className="label">Cuenta corriente</span><select className="input" value={accountId} onChange={e=>setAccountId(e.target.value)}>{accounts.map(a=><option key={a.id} value={a.id}>{a.razonSocial||a.client.name} · {a.client.dni}</option>)}</select></label>
+   <label><span className="label">PDF (máximo 20 MB)</span><input className="input" type="file" accept="application/pdf,.pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
+   <button disabled={!file||!accountId||!!busy} onClick={()=>void upload()} className="btn-primary inline-flex items-center gap-2 disabled:opacity-50">{busy==='upload'?<Loader2 className="h-4 w-4 animate-spin"/>:<FileUp className="h-4 w-4"/>} Cargar y analizar</button>
+  </div><p className="text-xs text-gray-500">La carga no actualiza el saldo. Cada PDF queda almacenado de forma privada.</p></section>
+  <section className="rounded-xl border bg-white overflow-hidden"><div className="border-b p-3 font-semibold">Historial ({visible.length})</div>{loading?<div className="p-8 text-center"><Loader2 className="mx-auto animate-spin"/></div>:<div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50"><tr>{['Cuenta / archivo','Fecha informe','Estado','Cargado','Acciones'].map(x=><th className="p-3 text-left" key={x}>{x}</th>)}</tr></thead><tbody className="divide-y">{visible.map(r=><tr key={r.id}><td className="p-3">{r.account?.razonSocial}<div className="text-xs text-gray-500">{r.originalName}</div></td><td className="p-3">{date(r.reportDate)}</td><td className="p-3">{labels[r.status]||r.status}{r.isHistorical?' · Histórico':''}</td><td className="p-3">{date(r.createdAt)}</td><td className="p-3"><button className="mr-3 text-primary-700 hover:underline" onClick={()=>void open(r.id)}>Detalle</button><button className="text-gray-600 hover:underline" onClick={()=>void download(r)}>PDF</button></td></tr>)}</tbody></table></div>}</section>
+  {detail&&<section className="rounded-xl border bg-white p-4 space-y-4"><div className="flex justify-between"><div><h2 className="text-lg font-semibold">Detalle · {labels[detail.status]||detail.status}</h2><p className="text-sm text-gray-500">{detail.originalName} · {detail.account?.razonSocial}</p></div><button className="btn-secondary" onClick={()=>setDetail(null)}>Cerrar</button></div>
+   {detail.validation?.errors?.length>0&&<div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><strong>No se puede confirmar</strong><ul className="list-disc pl-5">{detail.validation.errors.map((x:string,i:number)=><li key={i}>{x}</li>)}</ul></div>}
+   {detail.validation?.warnings?.map((x:string,i:number)=><p key={i} className="rounded bg-amber-50 p-2 text-sm text-amber-800">{x}</p>)}
+   {detail.validation&&<div className="grid gap-2 sm:grid-cols-4">{[['CUIT',detail.validation.extractedCuit],['Páginas',detail.validation.pageCount],['Movimientos',detail.validation.movementCount],['Saldo inicial',money(detail.validation.openingBalance)],['Débitos',money(detail.validation.totalDebits)],['Créditos',money(detail.validation.totalCredits)],['Saldo final',money(detail.validation.closingBalance)],['Diferencia',money(detail.validation.difference)]].map(([k,v])=><div key={String(k)} className="rounded bg-gray-50 p-3"><p className="text-xs text-gray-500">{k}</p><p className="font-semibold">{v}</p></div>)}</div>}
+   {detail.validation?.sameDateVersion&&<p className="text-sm text-amber-800">Existe otra versión confirmada con la misma fecha. Compará los importes antes de reemplazarla.</p>}
+   {detail.movements&&<div className="overflow-x-auto"><table className="min-w-full text-xs"><thead className="bg-gray-50"><tr>{['#','Pág.','Fecha','Comprobante','Vencimiento','Débito','Crédito','Saldo'].map(x=><th className="p-2 text-left" key={x}>{x}</th>)}</tr></thead><tbody className="divide-y">{detail.movements.map((m:any)=><tr key={m.id}><td className="p-2">{m.sequence}</td><td className="p-2">{m.pageNumber}</td><td className="p-2">{date(m.movementDate)}</td><td className="p-2">{m.documentType} {m.documentNumber||''}</td><td className="p-2">{date(m.dueDate)}</td><td className="p-2">{money(m.debit)}</td><td className="p-2">{money(m.credit)}</td><td className="p-2">{money(m.balance)}</td></tr>)}</tbody></table></div>}
+   <div className="flex flex-wrap justify-end gap-2"><button onClick={()=>void download(detail)} className="btn-secondary inline-flex items-center gap-2"><Download className="h-4 w-4"/> PDF original</button>{detail.status==='VALIDADO'&&!detail.isHistorical&&<button onClick={()=>void confirm(detail)} className="btn-primary inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4"/> Confirmar vigente</button>}{!['CONFIRMADO','RECHAZADO'].includes(detail.status)&&<button onClick={()=>void reject(detail)} className="btn-secondary inline-flex items-center gap-2 text-red-700"><XCircle className="h-4 w-4"/> Rechazar</button>}</div>
+  </section>}
+ </div>;
+}
