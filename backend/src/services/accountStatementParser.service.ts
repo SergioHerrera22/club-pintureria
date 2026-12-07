@@ -227,9 +227,15 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
     if (/Totales\s+generales|Listado de saldos|Fecha\s+Comprobante|^Hora\s|^Página\s+\d+/i.test(line)) continue;
 
     const movement = parseMovement(line, page, sequence + 1);
-    if (!movement) continue;
+    if (!movement) {
+      if (/^\\d{2}\\/\\d{2}\\/\\d{4}\\s+/.test(line)) result.errors.push(`No se pudo interpretar un movimiento de la página ${page}: ${line.slice(0, 120)}`);
+      continue;
+    }
     sequence += 1;
     result.movements.push(movement);
+    if (result.periodFrom && movement.movementDate < result.periodFrom || result.periodTo && movement.movementDate > result.periodTo) {
+      result.errors.push(`Movimiento ${sequence}: la fecha está fuera del período informado.`);
+    }
 
     const debit = cents(movement.debit);
     const credit = cents(movement.credit);
