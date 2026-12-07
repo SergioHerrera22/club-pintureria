@@ -290,7 +290,7 @@ export default function ClientHome() {
                       {currentAccount.statement.movements.slice(0, 10).map((movement: any, index: number) => (
                         <div key={index} className="flex items-center justify-between gap-3 py-2 text-xs">
                           <div><p className="font-medium text-gray-800">{movement.documentType} {movement.documentNumber || ''}</p><p className="text-gray-500">{formatDateTime(movement.movementDate)}</p></div>
-                          <div className="text-right"><p className="font-medium text-gray-800">{money(Number(movement.debit) > 0 ? movement.debit : movement.credit)}</p><p className="text-gray-500">{Number(movement.debit) > 0 ? 'Débito' : 'Crédito'}</p></div>
+                          <div className="text-right"><p className="font-medium text-gray-800">{formatCurrency(Number(Number(movement.debit) > 0 ? movement.debit : movement.credit))}</p><p className="text-gray-500">{Number(movement.debit) > 0 ? 'Débito' : 'Crédito'}</p></div>
                         </div>
                       ))}
                     </div>
