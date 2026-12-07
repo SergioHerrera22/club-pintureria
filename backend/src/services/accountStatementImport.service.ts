@@ -9,6 +9,9 @@ import { extractStatementPdf } from './accountStatementParser.service';
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 
 function storageDirectory(): string {
+  if (process.env.NODE_ENV === 'production' && !process.env.ACCOUNT_STATEMENTS_DIR) {
+    throw new AppError(500, 'Falta configurar ACCOUNT_STATEMENTS_DIR con una ruta persistente fuera del directorio de despliegue.');
+  }
   return path.resolve(process.env.ACCOUNT_STATEMENTS_DIR || path.join(process.cwd(), 'private', 'account-statements'));
 }
 
