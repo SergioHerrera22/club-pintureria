@@ -24,6 +24,8 @@ export interface ParsedStatement {
   periodTo: Date | null;
   pageCount: number;
   openingBalance: string | null;
+  openingDebits: string | null;
+  openingCredits: string | null;
   totalDebits: string | null;
   totalCredits: string | null;
   closingBalance: string | null;
@@ -199,7 +201,9 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
         const initialDebit = amount(values[values.length - 3][0]);
         const initialCredit = amount(values[values.length - 2][0]);
         const initialBalance = amount(values[values.length - 1][0]);
-        result.openingBalance = initialBalance;\n        result.openingDebits = initialDebit;\n        result.openingCredits = initialCredit;
+        result.openingBalance = initialBalance;
+        result.openingDebits = initialDebit;
+        result.openingCredits = initialCredit;\n        result.openingDebits = initialDebit;\n        result.openingCredits = initialCredit;
         previousBalance = cents(initialBalance);
         calculated = previousBalance;
         openingIndex = sequence;
@@ -248,7 +252,16 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
   else if (!isValidCuit(result.cuit)) result.errors.push('El CUIT extraído del PDF no supera la validación de dígito verificador.');
   if (!result.totalDebits || !result.totalCredits || !result.closingBalance) result.errors.push('No se encontró el total de la cuenta.');
 
-  if (result.openingDebits !== null && result.openingCredits !== null && result.totalDebits !== null && result.totalCredits !== null) {\n    const movementDebits = result.movements.reduce((sum, movement) => sum + cents(movement.debit), 0n);\n    const movementCredits = result.movements.reduce((sum, movement) => sum + cents(movement.credit), 0n);\n    const debitDifference = cents(result.openingDebits) + movementDebits - cents(result.totalDebits);\n    const creditDifference = cents(result.openingCredits) + movementCredits - cents(result.totalCredits);\n    if (debitDifference > 1n || debitDifference < -1n) result.errors.push('El total de débitos no coincide con el saldo inicial más los movimientos del período.');\n    if (creditDifference > 1n || creditDifference < -1n) result.errors.push('El total de créditos no coincide con el saldo inicial más los movimientos del período.');\n  }\n\n  if (calculated !== null && result.closingBalance !== null) {
+  if (result.openingDebits !== null && result.openingCredits !== null && result.totalDebits !== null && result.totalCredits !== null) {
+    const movementDebits = result.movements.reduce((sum, movement) => sum + cents(movement.debit), 0n);
+    const movementCredits = result.movements.reduce((sum, movement) => sum + cents(movement.credit), 0n);
+    const debitDifference = cents(result.openingDebits) + movementDebits - cents(result.totalDebits);
+    const creditDifference = cents(result.openingCredits) + movementCredits - cents(result.totalCredits);
+    if (debitDifference > 1n || debitDifference < -1n) result.errors.push('El total de débitos no coincide con el saldo inicial más los movimientos del período.');
+    if (creditDifference > 1n || creditDifference < -1n) result.errors.push('El total de créditos no coincide con el saldo inicial más los movimientos del período.');
+  }
+
+  if (calculated !== null && result.closingBalance !== null) {
     result.calculatedBalance = money(calculated);
     const closing = cents(result.closingBalance);
     const diff = calculated - closing;
