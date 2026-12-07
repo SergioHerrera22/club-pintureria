@@ -152,6 +152,7 @@ export default function ClientHome() {
   const [error, setError] = useState('');
   const [prizesAvailable, setPrizesAvailable] = useState(0);
   const [nextGoal, setNextGoal] = useState<NextGoal | null>(null);
+  const [currentAccount, setCurrentAccount] = useState<any>(null);
 
   useEffect(() => {
     if (isAuthenticated && !user) {
@@ -190,6 +191,7 @@ export default function ClientHome() {
 
     fetchHome();
     fetchPrizesSummary();
+    api.get('/current-accounts/me').then(response => setCurrentAccount(response.data)).catch(() => setCurrentAccount(null));
   }, [isAuthenticated, navigate]);
 
   if (loading) {
@@ -261,6 +263,49 @@ export default function ClientHome() {
             </div>
           </div>
         </div>
+
+        {currentAccount?.account && (
+          <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Mi cuenta corriente</p>
+                <h2 className="mt-1 text-lg font-semibold text-gray-900">{currentAccount.account.razonSocial}</h2>
+                <p className="text-xs text-gray-500">CUIT {currentAccount.account.cuit || 'No informado'}</p>
+              </div>
+              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', currentAccount.account.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600')}>
+                {currentAccount.account.active ? 'Activa' : 'Inactiva'}
+              </span>
+            </div>
+            {currentAccount.statement ? (
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo del último estado</p><p className="mt-1 text-lg font-bold text-gray-900">{formatCurrency(Number(currentAccount.statement.snapshot?.closingBalance || 0))}</p></div>
+                  <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Fecha del informe</p><p className="mt-1 text-lg font-bold text-gray-900">{formatDateTime(currentAccount.statement.reportDate)}</p></div>
+                </div>
+                <p className="mt-3 text-xs text-amber-700">{currentAccount.statement.overdueStatusMessage}</p>
+                {currentAccount.statement.movements?.length > 0 && (
+                  <details className="mt-3">
+                    <summary className="cursor-pointer text-sm font-medium text-primary-700">Ver últimos movimientos</summary>
+                    <div className="mt-2 divide-y divide-gray-100">
+                      {currentAccount.statement.movements.slice(0, 10).map((movement: any, index: number) => (
+                        <div key={index} className="flex items-center justify-between gap-3 py-2 text-xs">
+                          <div><p className="font-medium text-gray-800">{movement.documentType} {movement.documentNumber || ''}</p><p className="text-gray-500">{formatDateTime(movement.movementDate)}</p></div>
+                          <div className="text-right"><p className="font-medium text-gray-800">{money(Number(movement.debit) > 0 ? movement.debit : movement.credit)}</p><p className="text-gray-500">{Number(movement.debit) > 0 ? 'Débito' : 'Crédito'}</p></div>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </>
+            ) : <p className="mt-3 text-sm text-gray-500">Todavía no hay un estado de cuenta confirmado disponible.</p>}
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              {currentAccount.account.discountsEnabled && <span className="rounded-full bg-green-50 px-2 py-1 text-green-700">Descuentos habilitados</span>}
+              {currentAccount.account.termsEnabled && <span className="rounded-full bg-blue-50 px-2 py-1 text-blue-700">Plazos habilitados</span>}
+              {currentAccount.account.otherBenefitsEnabled && <span className="rounded-full bg-purple-50 px-2 py-1 text-purple-700">Otros beneficios habilitados</span>}
+              {currentAccount.account.canRedeemProducts && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">Canje habilitado</span>}
+            </div>
+          </section>
+        )}
 
         {/* Próximo objetivo de canje */}
         {nextGoal && (
