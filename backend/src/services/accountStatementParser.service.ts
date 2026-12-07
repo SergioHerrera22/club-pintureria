@@ -51,6 +51,16 @@ function parseDate(value: string | undefined): Date | null {
   return date;
 }
 
+function isValidCuit(value: string): boolean {
+  const digits = value.replace(/\D/g, '');
+  if (!/^\d{11}$/.test(digits)) return false;
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const sum = weights.reduce((total, weight, index) => total + Number(digits[index]) * weight, 0);
+  const remainder = sum % 11;
+  const check = remainder === 0 ? 0 : remainder === 1 ? 9 : 11 - remainder;
+  return Number(digits[10]) === check;
+}
+
 function amount(value: string): string {
   return value.replace(/,/g, '');
 }
@@ -152,6 +162,7 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
   };
 
   const allLines = pages.flatMap((lines, index) => lines.map(line => ({ line, page: index + 1 })));
+  pages.forEach((lines, index) => { if (!lines.length) result.errors.push(`La página ${index + 1} no contiene texto extraíble.`); });
   const joined = allLines.map(item => item.line).join('\n');
 
   const reportDateMatch = joined.match(/Fecha\s+(\d{2}\/\d{2}\/\d{4})/i);
@@ -234,6 +245,7 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
   if (!result.reportDate) result.errors.push('No se pudo identificar la fecha del informe.');
   if (!result.periodFrom || !result.periodTo) result.errors.push('No se pudo identificar el período del estado de cuenta.');
   if (!result.cuit) result.errors.push('No se pudo extraer el CUIT de la cuenta.');
+  else if (!isValidCuit(result.cuit)) result.errors.push('El CUIT extraído del PDF no supera la validación de dígito verificador.');
   if (!result.totalDebits || !result.totalCredits || !result.closingBalance) result.errors.push('No se encontró el total de la cuenta.');
 
   if (calculated !== null && result.closingBalance !== null) {
