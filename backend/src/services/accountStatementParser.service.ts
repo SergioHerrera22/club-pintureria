@@ -59,7 +59,8 @@ function isValidCuit(value: string): boolean {
   const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
   const sum = weights.reduce((total, weight, index) => total + Number(digits[index]) * weight, 0);
   const remainder = sum % 11;
-  const prefix = digits.slice(0, 2);\n  const check = remainder === 0 ? 0 : remainder === 1 ? (prefix === '20' || prefix === '27' ? 9 : 4) : 11 - remainder;
+  const prefix = digits.slice(0, 2);
+  const check = remainder === 0 ? 0 : remainder === 1 ? (prefix === '20' || prefix === '27' ? 9 : 4) : 11 - remainder;
   return Number(digits[10]) === check;
 }
 
@@ -203,7 +204,8 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
         const initialBalance = amount(values[values.length - 1][0]);
         result.openingBalance = initialBalance;
         result.openingDebits = initialDebit;
-        result.openingCredits = initialCredit;\n        result.openingDebits = initialDebit;\n        result.openingCredits = initialCredit;
+        result.openingDebits = initialDebit;
+        result.openingCredits = initialCredit;
         previousBalance = cents(initialBalance);
         calculated = previousBalance;
         openingIndex = sequence;
