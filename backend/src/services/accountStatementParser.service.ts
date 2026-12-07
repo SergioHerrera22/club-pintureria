@@ -167,6 +167,12 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
   const allLines = pages.flatMap((lines, index) => lines.map(line => ({ line, page: index + 1 })));
   pages.forEach((lines, index) => { if (!lines.length) result.errors.push(`La página ${index + 1} no contiene texto extraíble.`); });
   const joined = allLines.map(item => item.line).join('\n');
+  for (const item of allLines) {
+    const pageHeader = item.line.match(/Página\\s+(\\d+)/i);
+    if (pageHeader && Number(pageHeader[1]) !== item.page) {
+      result.errors.push(`La numeración del PDF no coincide: la página física ${item.page} figura como página ${pageHeader[1]}.`);
+    }
+  }
 
   const reportDateMatch = joined.match(/Fecha\s+(\d{2}\/\d{2}\/\d{4})/i);
   result.reportDate = parseDate(reportDateMatch?.[1]);
