@@ -28,6 +28,7 @@ import benefitRoutes from './routes/benefit.routes';
 import systemConfigRoutes from './routes/systemConfig.routes';
 import campaignRoutes from './routes/campaign.routes';
 import currentAccountRoutes from './routes/currentAccount.routes';
+import accountStatementImportRoutes from './routes/accountStatementImport.routes';
 
 const app = express();
 
@@ -117,6 +118,7 @@ app.use('/api/benefits', benefitRoutes);
 app.use('/api/system-config', systemConfigRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/current-accounts', currentAccountRoutes);
+app.use('/api/current-accounts/statements', accountStatementImportRoutes);
 
 // Servir el frontend (SPA) DESPUÉS de las rutas API y ANTES del 404
 if (frontendDist) {
