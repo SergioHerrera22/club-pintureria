@@ -41,7 +41,9 @@ export const uploadStatement = async (req: AuthRequest, res: Response, next: Nex
     if (!req.user) throw new AppError(401, 'No autenticado');
     const buffer = req.body;
     if (!Buffer.isBuffer(buffer)) throw new AppError(400, 'Enviá el PDF como cuerpo binario (Content-Type: application/pdf)');
-    const originalName = String(req.header('x-file-name') || 'estado-de-cuenta.pdf');
+    const encodedName = String(req.header('x-file-name') || 'estado-de-cuenta.pdf');
+    let originalName = encodedName;
+    try { originalName = decodeURIComponent(encodedName); } catch { originalName = 'estado-de-cuenta.pdf'; }
     const result = await AccountStatementImportService.upload(req.params.accountId, req.user.id, originalName, buffer);
     res.status(201).json(result);
   } catch (error) {

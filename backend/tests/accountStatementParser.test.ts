@@ -41,3 +41,17 @@ test('no acepta páginas vacías', () => {
   const parsed = parseStatementText([header, []]);
   assert.ok(parsed.errors.some(error => error.includes('página 2')));
 });
+
+test('acepta un estado de cuenta sin movimientos del período si los saldos concilian', () => {
+  const quiet = [
+    'Fecha 22/10/2026 Página 1',
+    'Listado de saldos por fecha de la cuenta corriente de clientes del 01/09/2026 al 22/10/2026',
+    'Cuenta: 8518 - GSI S.R.L 30-71863260-5',
+    'Fecha Comprobante Cuota Vencim. Días Débito Crédito Saldo',
+    '01/09/2026 Saldo Inicial / / (0) 48,270,446.92 46,684,534.16 1,585,912.76',
+    'Totales de Cuenta: 8518 - GSI S.R.L 48,270,446.92 46,684,534.16 1,585,912.76',
+  ];
+  const parsed = parseStatementText([quiet]);
+  assert.equal(parsed.movements.length, 0);
+  assert.deepEqual(parsed.errors, []);
+});

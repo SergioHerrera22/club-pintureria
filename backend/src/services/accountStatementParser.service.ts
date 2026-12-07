@@ -86,7 +86,7 @@ function buildPageLines(items: TextItem[]): string[] {
   const positioned = items
     .filter(item => typeof item.str === 'string' && item.str.trim() && Array.isArray(item.transform))
     .map(item => ({ text: item.str!.trim(), x: item.transform![4] ?? 0, y: item.transform![5] ?? 0 }))
-    .sort((a, b) => Math.abs(b.y - a.y) > 2.5 ? b.y - a.y : a.x - b.x);
+    .sort((a, b) => (b.y - a.y) || (a.x - b.x));
 
   const rows: Array<{ y: number; parts: Array<{ x: number; text: string }> }> = [];
   for (const item of positioned) {
@@ -246,7 +246,6 @@ export function parseStatementText(pages: string[][]): ParsedStatement {
   }
 
   if (openingIndex < 0 || result.openingBalance === null) result.errors.push('No se encontró la fila de Saldo Inicial.');
-  if (result.movements.length === 0) result.errors.push('No se encontraron movimientos legibles.');
   if (!result.reportDate) result.errors.push('No se pudo identificar la fecha del informe.');
   if (!result.periodFrom || !result.periodTo) result.errors.push('No se pudo identificar el período del estado de cuenta.');
   if (!result.cuit) result.errors.push('No se pudo extraer el CUIT de la cuenta.');
