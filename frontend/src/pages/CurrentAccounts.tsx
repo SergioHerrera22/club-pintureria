@@ -546,6 +546,7 @@ export default function CurrentAccounts() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {isAdmin && <Link to="/current-accounts/financial" className="btn-secondary">Dashboard financiero</Link>}
           {isAdmin && <Link to="/current-accounts/statements" className="btn-secondary">Estados de cuenta</Link>}
           <button onClick={() => setShowNewAccount(true)} className="btn-primary flex items-center gap-2">
             <Plus className="w-4 h-4" />
