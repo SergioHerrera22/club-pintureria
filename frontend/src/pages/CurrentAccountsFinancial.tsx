@@ -30,7 +30,11 @@ type Detail = {
   movements?: Array<{ id: string; movementDate: string; documentType: string; documentNumber: string | null; installment: string | null; dueDate: string | null; debit: string; credit: string; balance: string }>;
 };
 const money = (value: unknown) => value == null ? '—' : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(Number(value));
-const date = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString('es-AR') : '—';
+const date = (value: string | null | undefined) => {
+  if (!value) return '—';
+  const match = String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : new Date(value).toLocaleDateString('es-AR');
+};
 
 export default function CurrentAccountsFinancial() {
   const [accounts, setAccounts] = useState<Account[]>([]);
