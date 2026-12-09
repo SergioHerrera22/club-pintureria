@@ -6,6 +6,7 @@ const router = Router();
 
 // Los estados de cuenta contienen información financiera sensible: solo ADMIN.
 router.get('/', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.listStatements);
+router.get('/calendar', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.getFinanceOverview);
 router.get('/:id', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.getStatement);
 router.post('/:id/confirm', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.confirmStatement);
 router.post('/:id/reject', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), controller.rejectStatement);

@@ -167,6 +167,40 @@ export class AccountStatementImportService {
     });
   }
 
+  static async getFinanceOverview() {
+    const imports = await prisma.accountStatementImport.findMany({
+      where: { status: 'CONFIRMADO', reportDate: { not: null } },
+      orderBy: [{ reportDate: 'desc' }, { confirmedAt: 'desc' }],
+      take: 2000,
+      include: {
+        account: { select: { id: true, razonSocial: true, client: { select: { firstName: true, lastName: true, dni: true } } } },
+        snapshot: true,
+        movements: { where: { dueDate: { not: null }, debit: { gt: 0 } }, orderBy: { dueDate: 'asc' }, select: { id: true, movementDate: true, documentType: true, documentNumber: true, dueDate: true, debit: true, balance: true } },
+      },
+    });
+    const latest = new Map<string, typeof imports[number]>();
+    for (const record of imports) if (!latest.has(record.accountId) && record.snapshot) latest.set(record.accountId, record);
+    const current = Array.from(latest.values());
+    const dueItems = current.flatMap(record => record.movements.map(movement => ({
+      id: movement.id, accountId: record.accountId,
+      accountName: record.account.razonSocial || (record.account.client.firstName + ' ' + record.account.client.lastName),
+      clientDni: record.account.client.dni, reportDate: record.reportDate, movementDate: movement.movementDate,
+      documentType: movement.documentType, documentNumber: movement.documentNumber, dueDate: movement.dueDate,
+      debit: Number(movement.debit), balanceAtMovement: Number(movement.balance),
+    }))).sort((a,b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime());
+    const observedImports = await prisma.accountStatementImport.count({ where: { status: 'OBSERVADO' } });
+    return {
+      summary: {
+        accountsWithConfirmedStatement: current.length,
+        consolidatedImportedBalance: Math.round(current.reduce((sum, record) => sum + Number(record.snapshot!.closingBalance), 0) * 100) / 100,
+        accountsWithPositiveBalance: current.filter(record => Number(record.snapshot!.closingBalance) > 0).length,
+        observedImports, overdueDebt: null, overdueDebtStatus: 'NO_DETERMINABLE_SIN_IMPUTACION_DE_PAGOS',
+      },
+      dueItems,
+      dueItemsDisclaimer: 'El calendario refleja vencimientos que figuran en el último PDF confirmado de cada cuenta. No acredita que la factura siga impaga: el PDF no permite imputar recibos a facturas.',
+    };
+  }
+
   static async confirm(importId: string, confirmedById: string, acknowledgeSameDate = false) {
     return prisma.$transaction(async tx => {
       const record = await tx.accountStatementImport.findUnique({

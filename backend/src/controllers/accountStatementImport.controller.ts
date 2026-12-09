@@ -8,6 +8,10 @@ export const listStatements = async (req: AuthRequest, res: Response, next: Next
   try { res.json(await AccountStatementImportService.listImports(typeof req.query.accountId === 'string' ? req.query.accountId : undefined)); } catch (error) { next(error); }
 };
 
+export const getFinanceOverview = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try { res.json(await AccountStatementImportService.getFinanceOverview()); } catch (error) { next(error); }
+};
+
 export const confirmStatement = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) throw new AppError(401, 'No autenticado');

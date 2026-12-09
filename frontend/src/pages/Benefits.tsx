@@ -20,7 +20,7 @@ const benefitSchema = z.object({
   endDate: z.string().optional(),
   autoApply: z.boolean().default(false), isCurrentAccountOnly: z.boolean().default(false), minimumPurchase: z.number().nonnegative().optional(),
   maximumDiscount: z.number().positive().optional(), paymentTermDays: z.number().int().min(1).max(365).optional(),
-  applicableCategoriesText: z.string().optional(), applicableBrandsText: z.string().optional(), applicableProductsText: z.string().optional(),
+  applicableCategoriesText: z.string().optional(), applicableBrandsText: z.string().optional(), applicableProductsText: z.string().optional(), applicableClientIdsText: z.string().optional(),
   stackable: z.boolean().default(false), priority: z.number().int().min(0).max(1000).default(0),
 });
 
@@ -44,6 +44,7 @@ interface Benefit {
 
 const typeLabels: Record<string, string> = {
   DESCUENTO_PORCENTUAL: 'Descuento %',
+  PLAZO_PAGO: 'Plazo de pago',
   ENVIO_GRATIS: 'Envío Gratis',
   MULTIPLICADOR_PUNTOS: 'Multiplicador Puntos',
   PRODUCTO_BONIFICADO: 'Producto Bonificado',
@@ -95,7 +96,7 @@ export default function Benefits() {
       startDate: '',
       endDate: '',
       autoApply: false, isCurrentAccountOnly: false, stackable: false, priority: 0,
-      applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '',
+      applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '',
     },
   });
 
@@ -126,6 +127,7 @@ export default function Benefits() {
         applicableCategories: (data.applicableCategoriesText || '').split(',').map(v => v.trim()).filter(Boolean),
         applicableBrands: (data.applicableBrandsText || '').split(',').map(v => v.trim()).filter(Boolean),
         applicableProducts: (data.applicableProductsText || '').split(',').map(v => v.trim()).filter(Boolean),
+        applicableClientIds: (data.applicableClientIdsText || '').split(',').map(v => v.trim()).filter(Boolean),
         type: data.type as 'DESCUENTO_PORCENTUAL' | 'PLAZO_PAGO' | 'ENVIO_GRATIS' | 'MULTIPLICADOR_PUNTOS' | 'PRODUCTO_BONIFICADO' | 'ACCESO_ANTICIPADO' | 'REGALO_CUMPLEANOS' | 'ATENCION_PRIORITARIA',
       };
       if (editingBenefit) {
@@ -172,6 +174,7 @@ export default function Benefits() {
       minimumPurchase: benefit.minimumPurchase ?? undefined, maximumDiscount: benefit.maximumDiscount ?? undefined,
       paymentTermDays: benefit.paymentTermDays ?? undefined, applicableCategoriesText: (benefit.applicableCategories ?? []).join(', '),
       applicableBrandsText: (benefit.applicableBrands ?? []).join(', '), applicableProductsText: (benefit.applicableProducts ?? []).join(', '),
+      applicableClientIdsText: (benefit.applicableClientIds ?? []).join(', '),
       stackable: benefit.stackable ?? false, priority: benefit.priority ?? 0,
     });
     setShowModal(true);
@@ -360,7 +363,7 @@ export default function Benefits() {
                 </div>
                 <div><label className="label">Categorías (separadas por coma)</label><input {...form.register('applicableCategoriesText')} className="input" /></div>
                 <div><label className="label">Marcas (separadas por coma)</label><input {...form.register('applicableBrandsText')} className="input" /></div>
-                <div><label className="label">Productos (IDs separados por coma)</label><input {...form.register('applicableProductsText')} className="input" /></div>
+                <div><label className="label">Productos (IDs separados por coma)</label><input {...form.register('applicableProductsText')} className="input" /></div><div><label className="label">Clientes (IDs separados por coma; vacío = todos)</label><input {...form.register('applicableClientIdsText')} className="input" /></div>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...form.register('stackable')} /> Acumulable con otros descuentos</label>
               </div>
               <div className="grid grid-cols-2 gap-3">
