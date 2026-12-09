@@ -137,7 +137,7 @@ export default function Benefits() {
       }
       setShowModal(false);
       setEditingBenefit(null);
-      form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false });
+      form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false, isCurrentAccountOnly: false, stackable: false, priority: 0, applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '' });
       fetchData();
     } catch (err: any) {
       toast('error', err.response?.data?.error || 'Error al guardar');
@@ -165,7 +165,7 @@ export default function Benefits() {
       name: benefit.name,
       description: benefit.description,
       imageUrl: benefit.imageUrl || '',
-      type: benefit.type as 'DESCUENTO_PORCENTUAL' | 'ENVIO_GRATIS' | 'MULTIPLICADOR_PUNTOS' | 'PRODUCTO_BONIFICADO' | 'ACCESO_ANTICIPADO' | 'REGALO_CUMPLEANOS' | 'ATENCION_PRIORITARIA',
+      type: benefit.type as 'DESCUENTO_PORCENTUAL' | 'PLAZO_PAGO' | 'ENVIO_GRATIS' | 'MULTIPLICADOR_PUNTOS' | 'PRODUCTO_BONIFICADO' | 'ACCESO_ANTICIPADO' | 'REGALO_CUMPLEANOS' | 'ATENCION_PRIORITARIA',
       value: benefit.value,
       isActive: benefit.isActive,
       startDate: benefit.startDate ? benefit.startDate.split('T')[0] : '',
@@ -182,7 +182,7 @@ export default function Benefits() {
 
   const openCreate = () => {
     setEditingBenefit(null);
-    form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false });
+    form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false, isCurrentAccountOnly: false, stackable: false, priority: 0, applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '' });
     setShowModal(true);
   };
 
@@ -349,7 +349,7 @@ export default function Benefits() {
               </div>
               <div>
                 <label className="label">Valor</label>
-                <input type="number" min="0.1" step="0.1" {...form.register('value', { valueAsNumber: true })} className="input" />
+                <input type="number" min="0.1" step="0.1" {...form.register('value', { setValueAs: (v: string) => v === '' ? undefined : Number(v) })} className="input" />
                 {form.formState.errors.value && <p className="text-sm text-red-600 mt-1">{form.formState.errors.value.message}</p>}
               </div>
               <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-3">

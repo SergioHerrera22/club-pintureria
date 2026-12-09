@@ -33,9 +33,9 @@ export default function AccountStatements() {
  const latestConfirmed=new Map<string,Row>();
  visible.filter(r=>r.status==='CONFIRMADO'&&r.snapshot).forEach(r=>{if(!latestConfirmed.has(r.accountId))latestConfirmed.set(r.accountId,r);});
  const confirmed=Array.from(latestConfirmed.values());
- const totalDebtCents=confirmed.reduce((sum,r)=>sum+Math.max(0,Math.round(Number(r.snapshot?.closingBalance||0)*100)),0);
- const accountsWithBalance=new Set(confirmed.filter(r=>Number(r.snapshot?.closingBalance||0)>0).map(r=>r.accountId)).size;
- const observed=visible.filter(r=>r.status==='OBSERVADO').length;
+ const totalDebtCents=Math.round(Number(finance?.summary?.consolidatedImportedBalance||0)*100);
+ const accountsWithBalance=Number(finance?.summary?.accountsWithPositiveBalance||0);
+ const observed=Number(finance?.summary?.observedImports||0);
  return <div className="space-y-6">
   <div><Link to="/current-accounts" className="inline-flex items-center gap-2 text-sm text-primary-700 hover:underline"><ArrowLeft className="h-4 w-4"/> Volver</Link><div className="mt-2 flex items-center justify-between"><div><h1 className="text-2xl font-bold">Estados de cuenta</h1><p className="text-sm text-gray-500">Importación, validación e historial de PDFs.</p></div><button onClick={()=>void load()} className="btn-secondary inline-flex items-center gap-2"><RefreshCw className="h-4 w-4"/> Actualizar</button></div></div>
   {error&&<p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
