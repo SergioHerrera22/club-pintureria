@@ -1,0 +1,70 @@
+name: Register already-applied production migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_registration:
+        description: "Confirmo que verifiqué manualmente el esquema productivo y solo quiero registrar las migraciones ya aplicadas"
+        required: true
+        type: choice
+        options:
+          - NO
+          - REGISTRAR_MIGRACIONES_APLICADAS
+        default: NO
+
+permissions:
+  contents: read
+
+concurrency:
+  group: club-pintureria-production-migrations
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: ${{ inputs.confirm_registration == 'REGISTRAR_MIGRACIONES_APLICADAS' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.CLUB_PRODUCTION_DATABASE_URL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify production connection secret exists
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Falta configurar el secreto CLUB_PRODUCTION_DATABASE_URL."
+            exit 1
+          fi
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      # IMPORTANTE: estos comandos NO ejecutan los archivos migration.sql.
+      # Solo registran en _prisma_migrations que el esquema ya fue aplicado manualmente.
+      - name: Register migration 20261201000000
+        run: npx prisma migrate resolve --applied 20261201000000_current_account_benefit_controls
+
+      - name: Register migration 20261207130000
+        run: npx prisma migrate resolve --applied 20261207130000_account_statement_imports
+
+      - name: Register migration 20261209120000
+        run: npx prisma migrate resolve --applied 20261209120000_current_account_benefit_rules
+
+      - name: Verify migration status
+        run: npx prisma migrate status
