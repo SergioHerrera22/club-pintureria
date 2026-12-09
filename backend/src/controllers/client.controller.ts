@@ -557,7 +557,14 @@ export const findClientByDni = async (req: AuthRequest, res: Response, next: Nex
     // el reparto 70/30 de puntos ocurre automáticamente al registrar la venta.
     const currentAccount = await prisma.currentAccount.findUnique({
       where: { clientUserId: user.id },
-      include: { painter: { select: { firstName: true, lastName: true, dni: true } } },
+      // No seleccionar todas las columnas: la búsqueda por DNI debe seguir
+      // funcionando aunque una migración de campos de cuenta corriente esté pendiente.
+      // CUIT se consulta únicamente en los flujos administrativos de cuenta corriente.
+      select: {
+        id: true,
+        active: true,
+        painter: { select: { firstName: true, lastName: true, dni: true } },
+      },
     });
 
     res.json({
