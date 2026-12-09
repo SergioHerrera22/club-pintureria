@@ -13,6 +13,7 @@ const navIcons: Record<string, LucideIcon> = {
   clientes: Users,
   ventas: DollarSign,
   'cuentas-corrientes': BookUser,
+  'cuentas-corrientes-dashboard': Receipt,
   'mis-ventas': Receipt,
   'revisiones-ventas': ClipboardCheck,
   usuarios: UserCircle,

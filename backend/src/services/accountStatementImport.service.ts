@@ -271,6 +271,15 @@ export class AccountStatementImportService {
         accountsWithPositiveBalance: current.filter(record => Number(record.snapshot!.closingBalance) > 0).length,
         observedImports, overdueDebt: null, overdueDebtStatus: 'NO_DETERMINABLE_SIN_IMPUTACION_DE_PAGOS',
       },
+      accounts: current.map(record => ({
+        importId: record.id,
+        accountId: record.accountId,
+        accountName: record.account.razonSocial || (record.account.client.firstName + ' ' + record.account.client.lastName),
+        clientName: record.account.client.firstName + ' ' + record.account.client.lastName,
+        clientDni: record.account.client.dni,
+        reportDate: record.reportDate,
+        snapshot: record.snapshot,
+      })),
       dueItems,
       dueItemsDisclaimer: 'El calendario refleja vencimientos que figuran en el último PDF confirmado de cada cuenta. No acredita que la factura siga impaga: el PDF no permite imputar recibos a facturas.',
     };
@@ -324,6 +333,19 @@ export class AccountStatementImportService {
         create: { importId, ...snapshotData },
         update: snapshotData,
       });
+
+      // El PDF confirmado es el estado completo emitido por TGI. Reflejar
+      // su saldo final en la marca operativa "al día" sin imputar pagos ni
+      // alterar comprobantes: saldo <= 0 significa que no queda saldo deudor.
+      const closingBalance = Number(snapshotData.closingBalance);
+      if (!Number.isFinite(closingBalance)) {
+        throw new AppError(409, 'El saldo final del estado de cuenta no es válido.');
+      }
+      await tx.currentAccount.update({
+        where: { id: record.accountId },
+        data: { alDia: closingBalance <= 0 },
+      });
+
       return tx.accountStatementImport.update({
         where: { id: importId },
         data: { status: 'CONFIRMADO', confirmedAt: new Date(), confirmedById },

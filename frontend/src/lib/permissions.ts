@@ -18,6 +18,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { key: 'clientes', label: 'Clientes', path: '/clients', roles: ['ADMIN', 'CAJERA', 'VENDEDOR'] },
   { key: 'ventas', label: 'Ventas', path: '/sales', roles: ['CAJERA'] },
   { key: 'cuentas-corrientes', label: 'Cuentas Corrientes', path: '/current-accounts', roles: ['ADMIN', 'CAJERA', 'VENDEDOR'] },
+  { key: 'cuentas-corrientes-dashboard', label: 'Finanzas Ctas. Ctes.', path: '/current-accounts/financial', roles: ['ADMIN'] },
   { key: 'mis-ventas', label: 'Mis Ventas', path: '/mis-ventas', roles: ['VENDEDOR', 'CAJERA'] },
   { key: 'usuarios', label: 'Usuarios', path: '/admin-users', roles: ['ADMIN'] },
   { key: 'revisiones-ventas', label: 'Revisiones de Ventas', path: '/sale-revisions', roles: ['ADMIN'] },
@@ -42,6 +43,7 @@ export const MENU_PERMISSION_OPTIONS: Array<MenuItem & { description: string }> 
   { key: 'clientes', label: 'Clientes', path: '/clients', roles: [], description: 'Ver y editar clientes, ajustar puntos' },
   { key: 'ventas', label: 'Ventas', path: '/sales', roles: [], description: 'Registrar ventas y canjes' },
   { key: 'cuentas-corrientes', label: 'Cuentas Corrientes', path: '/current-accounts', roles: [], description: 'Cuentas corrientes, pintores y solicitudes de cambio' },
+  { key: 'cuentas-corrientes-dashboard', label: 'Finanzas Ctas. Ctes.', path: '/current-accounts/financial', roles: [], description: 'Resumen financiero, saldos importados y vencimientos informados (solo administradores)' },
   { key: 'mis-ventas', label: 'Mis Ventas', path: '/mis-ventas', roles: [], description: 'Ver tus ventas y solicitar correcciones' },
   { key: 'usuarios', label: 'Usuarios', path: '/admin-users', roles: [], description: 'Gestionar usuarios del sistema' },
   { key: 'revisiones-ventas', label: 'Revisiones de Ventas', path: '/sale-revisions', roles: [], description: 'Aprobar o rechazar correcciones de ventas' },
@@ -84,6 +86,7 @@ export const ADMIN_ONLY_MENU_KEYS = new Set([
   'marcas',
   'categorias',
   'configuracion',
+  'cuentas-corrientes-dashboard',
 ]);
 
 /**
