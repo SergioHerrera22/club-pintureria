@@ -1,6 +1,4 @@
 import { createHash, randomUUID } from 'crypto';
-import fs from 'fs/promises';
-import path from 'path';
 import { prisma } from '../config/prisma';
 import { Prisma } from '@prisma/client';
 import { AppError } from '../middleware/errorHandler';
@@ -8,11 +6,90 @@ import { extractStatementPdf } from './accountStatementParser.service';
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 
-function storageDirectory(): string {
-  if (process.env.NODE_ENV === 'production' && !process.env.ACCOUNT_STATEMENTS_DIR) {
-    throw new AppError(500, 'Falta configurar ACCOUNT_STATEMENTS_DIR con una ruta persistente fuera del directorio de despliegue.');
+const STORAGE_BUCKET = 'account-statements';
+
+function storageConfig() {
+  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\\/+$/, '');
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) {
+    throw new AppError(500, 'Falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en el backend.');
   }
-  return path.resolve(process.env.ACCOUNT_STATEMENTS_DIR || path.join(process.cwd(), 'private', 'account-statements'));
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(supabaseUrl);
+  } catch {
+    throw new AppError(500, 'SUPABASE_URL no tiene un formato válido.');
+  }
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.hostname !== 'localhost' && parsedUrl.hostname !== '127.0.0.1') {
+    throw new AppError(500, 'SUPABASE_URL debe utilizar HTTPS.');
+  }
+  return { supabaseUrl, serviceRoleKey };
+}
+
+function storageObjectUrl(storageKey: string): string {
+  const { supabaseUrl } = storageConfig();
+  const safeKey = storageKey.split('/').map(encodeURIComponent).join('/');
+  return `${supabaseUrl}/storage/v1/object/${STORAGE_BUCKET}/${safeKey}`;
+}
+
+function storageHeaders(extra?: Record<string, string>): Record<string, string> {
+  const { serviceRoleKey } = storageConfig();
+  return {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+    ...extra,
+  };
+}
+
+async function uploadPrivatePdf(storageKey: string, buffer: Buffer): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(storageObjectUrl(storageKey), {
+      method: 'POST',
+      headers: storageHeaders({ 'Content-Type': 'application/pdf', 'x-upsert': 'false' }),
+      body: new Uint8Array(buffer),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    throw new AppError(502, 'No se pudo conectar con el almacenamiento privado de Supabase.');
+  }
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    console.error('[account-statements] Supabase upload failed:', response.status, detail.slice(0, 300));
+    throw new AppError(502, 'Supabase no pudo guardar el PDF. Verificá el bucket privado y las credenciales del backend.');
+  }
+}
+
+async function deletePrivateObject(storageKey: string): Promise<void> {
+  try {
+    const response = await fetch(storageObjectUrl(storageKey), {
+      method: 'DELETE',
+      headers: storageHeaders(),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) console.error('[account-statements] No se pudo limpiar el objeto huérfano:', response.status);
+  } catch (error) {
+    console.error('[account-statements] Error limpiando objeto huérfano:', error);
+  }
+}
+
+async function downloadPrivatePdf(storageKey: string): Promise<Buffer> {
+  let response: Response;
+  try {
+    response = await fetch(storageObjectUrl(storageKey), {
+      method: 'GET',
+      headers: storageHeaders(),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    throw new AppError(502, 'No se pudo conectar con el almacenamiento privado de Supabase.');
+  }
+  if (response.status === 404) throw new AppError(404, 'No se encontró el archivo PDF en el almacenamiento privado.');
+  if (!response.ok) {
+    console.error('[account-statements] Supabase download failed:', response.status);
+    throw new AppError(502, 'No se pudo recuperar el PDF desde el almacenamiento privado.');
+  }
+  return Buffer.from(await response.arrayBuffer());
 }
 
 function safeOriginalName(name: string): string {
@@ -55,11 +132,8 @@ export class AccountStatementImportService {
     }
 
     const id = randomUUID();
-    const directory = storageDirectory();
     const storageKey = `${id}.pdf`;
-    const absolutePath = path.join(directory, storageKey);
-    await fs.mkdir(directory, { recursive: true, mode: 0o700 });
-    await fs.writeFile(absolutePath, buffer, { flag: 'wx', mode: 0o600 });
+    await uploadPrivatePdf(storageKey, buffer);
 
     try {
       const created = await prisma.accountStatementImport.create({
@@ -81,7 +155,7 @@ export class AccountStatementImportService {
         message: 'PDF recibido. Todavía debe analizarse y validarse antes de poder confirmar el estado de cuenta.',
       };
     } catch (error) {
-      await fs.unlink(absolutePath).catch(() => undefined);
+      await deletePrivateObject(storageKey);
       // La restricción UNIQUE de sha256 resuelve también las cargas simultáneas.
       const racedDuplicate = await prisma.accountStatementImport.findUnique({ where: { sha256 }, select: { id: true } });
       if (racedDuplicate) {
@@ -103,7 +177,7 @@ export class AccountStatementImportService {
 
     await prisma.accountStatementImport.update({ where: { id: importId }, data: { status: 'PROCESANDO', validation: Prisma.DbNull } });
     try {
-      const buffer = await fs.readFile(path.join(storageDirectory(), record.storageKey));
+      const buffer = await downloadPrivatePdf(record.storageKey);
       const parsed = await extractStatementPdf(buffer);
       const errors = [...parsed.errors];
       const accountCuit = (record.account.cuit || '').replace(/\D/g, '');
@@ -274,7 +348,7 @@ export class AccountStatementImportService {
       select: { storageKey: true, originalName: true },
     });
     if (!record) throw new AppError(404, 'No se encontró la importación.');
-    const buffer = await fs.readFile(path.join(storageDirectory(), record.storageKey));
+    const buffer = await downloadPrivatePdf(record.storageKey);
     return { buffer, originalName: record.originalName };
   }
 
