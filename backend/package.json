@@ -11,7 +11,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.10.0",
@@ -39,6 +40,7 @@
     "tsx": "^4.7.1",
     "typescript": "^5.3.3",
     "uuid": "^14.0.2",
-    "zod": "^3.22.4"
+    "zod": "^3.22.4",
+    "pdfjs-dist": "4.10.38"
   }
 }

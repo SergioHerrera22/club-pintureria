@@ -290,10 +290,21 @@ model Benefit {
   startDate    DateTime?
   endDate      DateTime?
   autoApply    Boolean     @default(false)
+  isCurrentAccountOnly Boolean @default(false)
+  minimumPurchase Decimal? @db.Decimal(12, 2)
+  maximumDiscount Decimal? @db.Decimal(12, 2)
+  paymentTermDays Int?
+  applicableCategories String[] @default([])
+  applicableBrands String[] @default([])
+  applicableProducts String[] @default([])
+  applicableClientIds String[] @default([])
+  stackable Boolean @default(false)
+  priority Int @default(0)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
   @@index([isActive])
+  @@index([isCurrentAccountOnly, isActive])
 }
 
 model CustomerQR {
@@ -380,6 +391,11 @@ model Purchase {
   pointsEarned  Int            @default(0)
   pointsBalance Int            @default(0)
   promotionIds  String[]
+  currentAccountBenefitIds String[] @default([])
+  currentAccountBenefitNames String[] @default([])
+  currentAccountDiscount Decimal @default(0) @db.Decimal(12, 2)
+  currentAccountPointsMultiplier Float @default(1)
+  paymentTermDays Int?
   couponId      String?
   status        PurchaseStatus @default(COMPLETADA)
   notes         String?
@@ -501,6 +517,7 @@ model CurrentAccount {
   createdBy      User?    @relation("CurrentAccountCreatedBy", fields: [createdById], references: [id])
   purchases      Purchase[]
   editRequests   CurrentAccountRevision[]
+  statementImports AccountStatementImport[]
 
   @@index([painterUserId])
   @@index([active])
@@ -533,6 +550,84 @@ model CurrentAccountRevision {
   @@index([accountId])
   @@index([status, createdAt])
   @@index([requestedById, createdAt])
+}
+
+
+/// Importación inmutable de un estado de cuenta PDF. Cada carga conserva su archivo y versión.
+model AccountStatementImport {
+  id             String                    @id @default(cuid())
+  accountId      String
+  sha256         String                    @unique
+  originalName   String
+  storageKey     String
+  mimeType       String
+  fileSize       Int
+  reportDate     DateTime?
+  periodFrom     DateTime?
+  periodTo       DateTime?
+  status         AccountStatementImportStatus @default(SUBIDO)
+  isHistorical   Boolean                   @default(false)
+  validation     Json?
+  uploadedById   String
+  confirmedAt    DateTime?
+  confirmedById  String?
+  rejectionReason String?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  account        CurrentAccount            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  movements      AccountStatementMovement[]
+  snapshot       AccountStatementSnapshot?
+
+  @@index([accountId, createdAt])
+  @@index([accountId, reportDate])
+  @@index([status, createdAt])
+}
+
+model AccountStatementMovement {
+  id             String   @id @default(cuid())
+  importId       String
+  sequence       Int
+  pageNumber     Int
+  movementDate   DateTime?
+  documentType   String
+  documentNumber String?
+  installment    String?
+  dueDate        DateTime?
+  daysOverdue    Int?
+  debit          Decimal  @default(0) @db.Decimal(18, 2)
+  credit         Decimal  @default(0) @db.Decimal(18, 2)
+  balance        Decimal  @db.Decimal(18, 2)
+  rawText        String?
+  statementImport AccountStatementImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@unique([importId, sequence])
+  @@index([importId, pageNumber])
+  @@index([documentNumber])
+}
+
+model AccountStatementSnapshot {
+  id              String   @id @default(cuid())
+  importId        String   @unique
+  openingBalance  Decimal  @db.Decimal(18, 2)
+  totalDebits     Decimal  @db.Decimal(18, 2)
+  totalCredits    Decimal  @db.Decimal(18, 2)
+  closingBalance  Decimal  @db.Decimal(18, 2)
+  calculatedBalance Decimal @db.Decimal(18, 2)
+  difference      Decimal  @db.Decimal(18, 2)
+  movementCount   Int
+  pageCount       Int
+  isValid         Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  statementImport AccountStatementImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+}
+
+enum AccountStatementImportStatus {
+  SUBIDO
+  PROCESANDO
+  VALIDADO
+  OBSERVADO
+  CONFIRMADO
+  RECHAZADO
 }
 
 enum CampaignStatus {
@@ -657,6 +752,7 @@ enum ChallengeType {
 
 enum BenefitType {
   DESCUENTO_PORCENTUAL
+  PLAZO_PAGO
   ENVIO_GRATIS
   MULTIPLICADOR_PUNTOS
   PRODUCTO_BONIFICADO

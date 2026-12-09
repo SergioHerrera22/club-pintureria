@@ -4,6 +4,13 @@ import { AppError } from '../middleware/errorHandler';
 import { AuthRequest } from '../middleware/auth';
 import { SaleRevisionStatus } from '@prisma/client';
 
+export const getMyAccount = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user) throw new AppError(401, 'No autenticado');
+    res.json(await CurrentAccountService.getMyAccount(req.user.id));
+  } catch (error) { next(error); }
+};
+
 export const listAccounts = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) throw new AppError(401, 'No autenticado');

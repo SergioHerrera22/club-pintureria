@@ -10,6 +10,8 @@ const router = Router();
 const dniInput = (msg: string) => z.string().min(5, msg).max(16, msg).regex(/^[\d\-.\s]+$/, msg);
 
 // ===== CUENTAS CORRIENTES =====
+// El cliente consulta exclusivamente la cuenta asociada a su identidad autenticada.
+router.get('/me', authenticate, authorize('CLIENTE'), currentAccountController.getMyAccount);
 
 // Listado con puntos de cliente y pintor (ADMIN, CAJERA, VENDEDOR)
 router.get('/', authenticate, authorize('CAJERA', 'ADMIN', 'VENDEDOR'), requireMenuPermission('cuentas-corrientes'), currentAccountController.listAccounts);

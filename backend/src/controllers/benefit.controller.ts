@@ -34,7 +34,7 @@ export const getBenefitById = async (req: AuthRequest, res: Response, next: Next
 
 export const createBenefit = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { name, description, imageUrl, type, value, isActive, startDate, endDate, autoApply } = req.body;
+    const { name, description, imageUrl, type, value, isActive, startDate, endDate, autoApply, isCurrentAccountOnly, minimumPurchase, maximumDiscount, paymentTermDays, applicableCategories, applicableBrands, applicableProducts, applicableClientIds, stackable, priority } = req.body;
 
     if (!Object.values(BenefitType).includes(type)) {
       throw new AppError(400, 'Tipo de beneficio inválido');
@@ -49,7 +49,8 @@ export const createBenefit = async (req: AuthRequest, res: Response, next: NextF
       isActive,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
-      autoApply,
+      autoApply, isCurrentAccountOnly, minimumPurchase, maximumDiscount, paymentTermDays,
+      applicableCategories, applicableBrands, applicableProducts, applicableClientIds, stackable, priority,
     });
 
     res.status(201).json(benefit);
@@ -61,7 +62,7 @@ export const createBenefit = async (req: AuthRequest, res: Response, next: NextF
 export const updateBenefit = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
-    const { name, description, imageUrl, type, value, isActive, startDate, endDate, autoApply } = req.body;
+    const { name, description, imageUrl, type, value, isActive, startDate, endDate, autoApply, isCurrentAccountOnly, minimumPurchase, maximumDiscount, paymentTermDays, applicableCategories, applicableBrands, applicableProducts, applicableClientIds, stackable, priority } = req.body;
 
     const benefit = await BenefitService.updateBenefit(id, {
       name,
@@ -72,7 +73,8 @@ export const updateBenefit = async (req: AuthRequest, res: Response, next: NextF
       isActive,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
-      autoApply,
+      autoApply, isCurrentAccountOnly, minimumPurchase, maximumDiscount, paymentTermDays,
+      applicableCategories, applicableBrands, applicableProducts, applicableClientIds, stackable, priority,
     });
 
     res.json(benefit);

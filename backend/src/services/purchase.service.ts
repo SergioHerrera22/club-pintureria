@@ -36,6 +36,11 @@ interface PurchaseWithDetails {
   pointsEarned: number;
   pointsBalance: number;
   promotionIds: string[];
+  currentAccountBenefitIds: string[];
+  currentAccountBenefitNames: string[];
+  currentAccountDiscount: number;
+  currentAccountPointsMultiplier: number;
+  paymentTermDays: number | null;
   couponId: string | null;
   status: PurchaseStatus;
   notes: string | null;
@@ -80,6 +85,8 @@ interface PurchaseWithDetails {
     painterPoints: number;
     painterName: string | null;
     painterDni: string | null;
+    benefitNames: string[];
+    paymentTermDays: number | null;
   } | null;
 }
 
@@ -170,7 +177,79 @@ export class PurchaseService {
         });
       }
 
-      const taxableAmount = subtotal - totalDiscount;
+      let taxableAmount = subtotal - totalDiscount;
+
+      // Beneficios automáticos de cuenta corriente: validación y cálculo en servidor.
+      const currentAccount = await tx.currentAccount.findUnique({
+        where: { clientUserId: client.id },
+        include: { painter: { select: { id: true, firstName: true, lastName: true, dni: true, phone: true } } },
+      });
+      const eligibleAccount = currentAccount?.active ? currentAccount : null;
+      const appliedAccountBenefits: Array<{ id: string; name: string }> = [];
+      let paymentTermDays: number | null = null;
+      let currentAccountDiscount = 0;
+      let pointsMultiplier = 1;
+      if (eligibleAccount && (eligibleAccount.discountsEnabled || eligibleAccount.termsEnabled)) {
+        const now = new Date();
+        const rules = await tx.benefit.findMany({
+          where: { isActive: true, isCurrentAccountOnly: true, autoApply: true,
+            type: { in: ['DESCUENTO_PORCENTUAL', 'PLAZO_PAGO', 'MULTIPLICADOR_PUNTOS'] },
+            AND: [{ OR: [{ startDate: null }, { startDate: { lte: now } }] }, { OR: [{ endDate: null }, { endDate: { gte: now } }] }] },
+          orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
+        });
+        let nonStackableUsed = false;
+        for (const rule of rules) {
+          if (rule.applicableClientIds.length && !rule.applicableClientIds.includes(client.id)) continue;
+          if (rule.type === 'MULTIPLICADOR_PUNTOS') {
+            if (eligibleAccount.otherBenefitsEnabled && pointsMultiplier === 1) {
+              const eligibleSubtotal = purchaseItems.filter(item =>
+                (!rule.applicableProducts.length || rule.applicableProducts.includes(item.productId)) &&
+                (!rule.applicableCategories.length || rule.applicableCategories.includes(item.product.category)) &&
+                (!rule.applicableBrands.length || rule.applicableBrands.includes(item.product.brand ?? ''))
+              ).reduce((sum, item) => sum + item.lineTotal, 0);
+              if (eligibleSubtotal >= Number(rule.minimumPurchase ?? 0) && eligibleSubtotal > 0) {
+                pointsMultiplier = Math.max(1, Number(rule.value));
+                appliedAccountBenefits.push({ id: rule.id, name: rule.name });
+              }
+            }
+            continue;
+          }
+          if (rule.type === 'PLAZO_PAGO') {
+            if (eligibleAccount.termsEnabled && paymentTermDays === null && rule.paymentTermDays) {
+              paymentTermDays = rule.paymentTermDays;
+              appliedAccountBenefits.push({ id: rule.id, name: rule.name });
+            }
+            continue;
+          }
+          if (rule.type !== 'DESCUENTO_PORCENTUAL' || !eligibleAccount.discountsEnabled || (!rule.stackable && nonStackableUsed)) continue;
+          const eligibleItems = purchaseItems.filter(item =>
+            (!rule.applicableProducts.length || rule.applicableProducts.includes(item.productId)) &&
+            (!rule.applicableCategories.length || rule.applicableCategories.includes(item.product.category)) &&
+            (!rule.applicableBrands.length || rule.applicableBrands.includes(item.product.brand ?? '')));
+          const eligibleSubtotal = eligibleItems.reduce((sum, item) => sum + item.lineTotal, 0);
+          if (eligibleSubtotal <= 0 || eligibleSubtotal < Number(rule.minimumPurchase ?? 0)) continue;
+          const percent = Math.min(100, Math.max(0, Number(rule.value)));
+          let discountAmount = Math.round(eligibleSubtotal * percent) / 100;
+          if (rule.maximumDiscount !== null) discountAmount = Math.min(discountAmount, Number(rule.maximumDiscount));
+          discountAmount = Math.min(discountAmount, eligibleSubtotal);
+          if (discountAmount <= 0) continue;
+          let remaining = discountAmount;
+          eligibleItems.forEach((item, index) => {
+            const share = index === eligibleItems.length - 1 ? remaining : Math.round(discountAmount * item.lineTotal / eligibleSubtotal * 100) / 100;
+            const applied = Math.min(item.lineTotal, Math.max(0, share), remaining);
+            item.lineTotal = Math.round((item.lineTotal - applied) * 100) / 100;
+            remaining = Math.round((remaining - applied) * 100) / 100;
+            const originalLine = item.unitPrice * item.quantity;
+            item.discount = originalLine > 0 ? Math.min(100, Math.round((1 - item.lineTotal / originalLine) * 10000) / 100) : 0;
+          });
+          const applied = Math.round((discountAmount - remaining) * 100) / 100;
+          totalDiscount += applied;
+          currentAccountDiscount += applied;
+          taxableAmount -= applied;
+          appliedAccountBenefits.push({ id: rule.id, name: rule.name });
+          if (!rule.stackable) nonStackableUsed = true;
+        }
+      }
 
       // 6. Preparar contexto para promociones
       const categoryIds = purchaseItems.map(i => i.product.category).filter(Boolean);
@@ -224,18 +303,22 @@ export class PurchaseService {
       );
 
       // 11. Los puntos surgen exclusivamente de las reglas de puntos
-      const finalPoints = pointsResult.totalPoints;
+      let finalPoints = Math.round(pointsResult.totalPoints * pointsMultiplier);
+      const maxPointsPerPurchase = await SystemConfigService.getMaxPointsPerPurchase();
+      if (maxPointsPerPurchase > 0 && finalPoints > maxPointsPerPurchase) {
+        finalPoints = maxPointsPerPurchase;
+        pointsResult.breakdown.push({ rule: 'Tope máximo por compra', type: 'LIMITE', points: 0, description: 'El beneficio de cuenta corriente no puede superar el tope configurado por compra.' });
+      } else if (pointsMultiplier > 1 && finalPoints > pointsResult.totalPoints) {
+        pointsResult.breakdown.push({ rule: 'Beneficio de cuenta corriente', type: 'BENEFICIO_CUENTA_CORRIENTE', points: finalPoints - pointsResult.totalPoints, description: 'Multiplicador de puntos aplicado por cuenta corriente.' });
+      }
 
       // 11b. Cuenta corriente: si el cliente tiene una cuenta activa con pintor
       //      designado, se usan los porcentajes configurados (default 70/30).
-      const currentAccount = await tx.currentAccount.findUnique({
-        where: { clientUserId: client.id },
-        include: { painter: { select: { id: true, firstName: true, lastName: true, dni: true, phone: true } } },
-      });
-      const hasPainter = !!(currentAccount?.active && currentAccount.painter);
+
+      const hasPainter = !!eligibleAccount?.painter;
       const { clientPercent, painterPercent } = hasPainter ? await SystemConfigService.getCurrentAccountPointsSplit() : { clientPercent: 70, painterPercent: 30 };
       const { clientPoints, painterPoints } = await splitPoints(finalPoints, hasPainter, { clientPercent, painterPercent });
-      const painterUser = hasPainter ? currentAccount!.painter : null;
+      const painterUser = hasPainter ? eligibleAccount!.painter : null;
 
       // 12. Generar número de comprobante.
       // Se toma el último número real del día (no se cuenta la cantidad de
@@ -268,7 +351,12 @@ export class PurchaseService {
           clientPoints,
           painterPoints,
           painterId: painterUser?.id ?? null,
-          currentAccountId: hasPainter ? currentAccount!.id : null,
+          currentAccountId: eligibleAccount?.id ?? null,
+          currentAccountBenefitIds: appliedAccountBenefits.map(b => b.id),
+          currentAccountBenefitNames: appliedAccountBenefits.map(b => b.name),
+          currentAccountDiscount,
+          currentAccountPointsMultiplier: pointsMultiplier,
+          paymentTermDays,
           pointsBalance: newBalance,
           promotionIds: pointsResult.appliedPromotions.map(p => p.promotion.id),
           couponId: data.couponCode ? (appliedCoupon?.id ?? null) : null,
@@ -368,10 +456,10 @@ export class PurchaseService {
 
       // No hace falta re-leer el cliente: la respuesta usa los datos que ya
       // teníamos (el saldo actualizado viaja en purchase.pointsBalance).
-      return { purchase, clientWithProfile: client, branch, cashier, client, finalPoints, newBalance, purchaseItems, finalTotal, pointsResult, appliedCoupon, clientPoints, painterPoints, painterCredit };
+      return { purchase, clientWithProfile: client, branch, cashier, client, finalPoints, newBalance, purchaseItems, finalTotal, pointsResult, appliedCoupon, clientPoints, painterPoints, painterCredit, appliedAccountBenefits, paymentTermDays };
     }, { timeout: 30000, maxWait: 15000 });
 
-    const { purchase, clientWithProfile, branch, cashier, client, finalPoints, newBalance, purchaseItems, finalTotal, pointsResult, appliedCoupon, clientPoints, painterPoints, painterCredit } = txResult;
+    const { purchase, clientWithProfile, branch, cashier, client, finalPoints, newBalance, purchaseItems, finalTotal, pointsResult, appliedCoupon, clientPoints, painterPoints, painterCredit, appliedAccountBenefits, paymentTermDays } = txResult;
 
     // 15. Verificar y actualizar desafíos (fuera de la transacción)
     try {
@@ -418,6 +506,8 @@ export class PurchaseService {
       painterPoints,
       painterName: painterCredit ? `${painterCredit.user.firstName} ${painterCredit.user.lastName}` : null,
       painterDni: painterCredit?.user.dni ?? null,
+      benefitNames: appliedAccountBenefits.map(b => b.name),
+      paymentTermDays,
     });
   }
 
@@ -428,7 +518,7 @@ export class PurchaseService {
     cashier: any,
     pointsResult: { totalPoints: number; breakdown: any[]; appliedPromotions: any[] },
     appliedCoupon: any,
-    currentAccountInfo?: { id: string | null; clientPoints: number; painterPoints: number; painterName: string | null; painterDni: string | null }
+    currentAccountInfo?: { id: string | null; clientPoints: number; painterPoints: number; painterName: string | null; painterDni: string | null; benefitNames: string[]; paymentTermDays: number | null }
   ): PurchaseWithDetails {
     return {
       id: purchase.id,
@@ -440,6 +530,11 @@ export class PurchaseService {
       pointsEarned: purchase.pointsEarned,
       pointsBalance: purchase.pointsBalance,
       promotionIds: purchase.promotionIds,
+      currentAccountBenefitIds: purchase.currentAccountBenefitIds ?? [],
+      currentAccountBenefitNames: purchase.currentAccountBenefitNames ?? [],
+      currentAccountDiscount: Number(purchase.currentAccountDiscount ?? 0),
+      currentAccountPointsMultiplier: Number(purchase.currentAccountPointsMultiplier ?? 1),
+      paymentTermDays: purchase.paymentTermDays ?? null,
       couponId: purchase.couponId,
       status: purchase.status,
       notes: purchase.notes,
@@ -484,6 +579,8 @@ export class PurchaseService {
             painterPoints: currentAccountInfo.painterPoints,
             painterName: currentAccountInfo.painterName,
             painterDni: currentAccountInfo.painterDni,
+            benefitNames: currentAccountInfo.benefitNames,
+            paymentTermDays: currentAccountInfo.paymentTermDays,
           }
         : null,
     };
@@ -515,6 +612,11 @@ export class PurchaseService {
       pointsEarned: purchase.pointsEarned,
       pointsBalance: purchase.pointsBalance,
       promotionIds: purchase.promotionIds,
+      currentAccountBenefitIds: purchase.currentAccountBenefitIds ?? [],
+      currentAccountBenefitNames: purchase.currentAccountBenefitNames ?? [],
+      currentAccountDiscount: Number(purchase.currentAccountDiscount ?? 0),
+      currentAccountPointsMultiplier: Number(purchase.currentAccountPointsMultiplier ?? 1),
+      paymentTermDays: purchase.paymentTermDays ?? null,
       couponId: purchase.couponId,
       status: purchase.status,
       notes: purchase.notes,
@@ -553,13 +655,15 @@ export class PurchaseService {
       appliedCoupon: null,
       pointsBreakdown: [],
       currentAccount:
-        purchase.currentAccountId && (purchase.clientPoints !== purchase.pointsEarned || purchase.painterPoints > 0)
+        purchase.currentAccountId
           ? {
               id: purchase.currentAccountId,
               clientPoints: purchase.clientPoints,
               painterPoints: purchase.painterPoints,
               painterName: purchase.painter ? `${purchase.painter.firstName} ${purchase.painter.lastName}` : null,
               painterDni: purchase.painter?.dni ?? null,
+              benefitNames: purchase.currentAccountBenefitNames ?? [],
+              paymentTermDays: purchase.paymentTermDays ?? null,
             }
           : null,
     };

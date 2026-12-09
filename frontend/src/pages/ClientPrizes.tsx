@@ -41,7 +41,7 @@ export default function ClientPrizes() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<PrizeItem | null>(null);
   const [redeeming, setRedeeming] = useState(false);
-  const [redeemResult, setRedeemResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [redeemResult, setRedeemResult] = useState<{ ok: boolean; message: string; status?: string } | null>(null);
   const [category, setCategory] = useState('');
 
   useEffect(() => {

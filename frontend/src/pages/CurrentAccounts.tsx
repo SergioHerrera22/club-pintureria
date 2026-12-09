@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
 import { cn, formatNumber, formatDateTime } from '../lib/utils';
@@ -545,6 +546,7 @@ export default function CurrentAccounts() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {isAdmin && <Link to="/current-accounts/statements" className="btn-secondary">Estados de cuenta</Link>}
           <button onClick={() => setShowNewAccount(true)} className="btn-primary flex items-center gap-2">
             <Plus className="w-4 h-4" />
             Nueva cuenta corriente

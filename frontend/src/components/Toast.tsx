@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-type ToastKind = 'success' | 'error' | 'info';
+type ToastKind = 'success' | 'error' | 'info' | 'warning';
 
 interface ToastItem {
   id: number;
@@ -26,18 +26,21 @@ const ICONS: Record<ToastKind, typeof CheckCircle2> = {
   success: CheckCircle2,
   error: AlertCircle,
   info: Info,
+  warning: AlertCircle,
 };
 
 const STYLES: Record<ToastKind, string> = {
   success: 'bg-green-50 border-green-200 text-green-800',
   error: 'bg-red-50 border-red-200 text-red-800',
   info: 'bg-blue-50 border-blue-200 text-blue-800',
+  warning: 'bg-amber-50 border-amber-200 text-amber-800',
 };
 
 const ICON_STYLES: Record<ToastKind, string> = {
   success: 'text-green-600',
   error: 'text-red-600',
   info: 'text-blue-600',
+  warning: 'text-amber-600',
 };
 
 let toastId = 0;
