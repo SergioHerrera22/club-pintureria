@@ -182,7 +182,16 @@ export class PurchaseService {
       // Beneficios automáticos de cuenta corriente: validación y cálculo en servidor.
       const currentAccount = await tx.currentAccount.findUnique({
         where: { clientUserId: client.id },
-        include: { painter: { select: { id: true, firstName: true, lastName: true, dni: true, phone: true } } },
+        // La venta sólo necesita estos campos. No debe depender de columnas
+        // administrativas como CUIT para registrar una compra normal.
+        select: {
+          id: true,
+          active: true,
+          discountsEnabled: true,
+          termsEnabled: true,
+          otherBenefitsEnabled: true,
+          painter: { select: { id: true, firstName: true, lastName: true, dni: true, phone: true } },
+        },
       });
       const eligibleAccount = currentAccount?.active ? currentAccount : null;
       const appliedAccountBenefits: Array<{ id: string; name: string }> = [];
