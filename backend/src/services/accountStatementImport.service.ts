@@ -271,6 +271,15 @@ export class AccountStatementImportService {
         accountsWithPositiveBalance: current.filter(record => Number(record.snapshot!.closingBalance) > 0).length,
         observedImports, overdueDebt: null, overdueDebtStatus: 'NO_DETERMINABLE_SIN_IMPUTACION_DE_PAGOS',
       },
+      accounts: current.map(record => ({
+        importId: record.id,
+        accountId: record.accountId,
+        accountName: record.account.razonSocial || (record.account.client.firstName + ' ' + record.account.client.lastName),
+        clientName: record.account.client.firstName + ' ' + record.account.client.lastName,
+        clientDni: record.account.client.dni,
+        reportDate: record.reportDate,
+        snapshot: record.snapshot,
+      })),
       dueItems,
       dueItemsDisclaimer: 'El calendario refleja vencimientos que figuran en el último PDF confirmado de cada cuenta. No acredita que la factura siga impaga: el PDF no permite imputar recibos a facturas.',
     };
