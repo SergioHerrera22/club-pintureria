@@ -13,15 +13,19 @@ type Account = {
   painter: { name: string; dni: string } | null;
 };
 type Statement = {
-  id: string;
+  importId: string;
   accountId: string;
-  originalName: string;
-  status: string;
+  accountName: string;
+  clientName: string;
+  clientDni: string;
   reportDate: string | null;
-  createdAt: string;
-  snapshot: { closingBalance: string; openingBalance: string; totalDebits: string; totalCredits: string; difference: string; movementCount: number } | null;
+  snapshot: { closingBalance: string; openingBalance: string; totalDebits: string; totalCredits: string; difference: string; movementCount: number };
 };
-type Detail = Statement & {
+type Detail = {
+  id: string;
+  originalName: string;
+  reportDate: string | null;
+  snapshot: { closingBalance: string; openingBalance: string; totalDebits: string; totalCredits: string; difference: string; movementCount: number } | null;
   account?: { razonSocial: string; client: { firstName: string; lastName: string; dni: string } };
   movements?: Array<{ id: string; movementDate: string; documentType: string; documentNumber: string | null; installment: string | null; dueDate: string | null; debit: string; credit: string; balance: string }>;
 };
@@ -42,13 +46,12 @@ export default function CurrentAccountsFinancial() {
     setLoading(true);
     setError('');
     try {
-      const [accountResponse, statementResponse, financeResponse] = await Promise.all([
+      const [accountResponse, financeResponse] = await Promise.all([
         api.get('/current-accounts'),
-        api.get('/current-accounts/statements'),
         api.get('/current-accounts/statements/calendar'),
       ]);
       setAccounts(accountResponse.data.accounts || []);
-      setStatements(statementResponse.data || []);
+      setStatements(financeResponse.data.accounts || []);
       setFinance(financeResponse.data || null);
     } catch (err: any) {
       setError(err.response?.data?.error || 'No se pudo cargar el dashboard financiero.');
@@ -61,11 +64,7 @@ export default function CurrentAccountsFinancial() {
 
   const latestByAccount = useMemo(() => {
     const map = new Map<string, Statement>();
-    for (const row of statements) {
-      if (row.status !== 'CONFIRMADO' || !row.snapshot) continue;
-      const previous = map.get(row.accountId);
-      if (!previous || new Date(row.reportDate || row.createdAt) > new Date(previous.reportDate || previous.createdAt)) map.set(row.accountId, row);
-    }
+    for (const row of statements) map.set(row.accountId, row);
     return map;
   }, [statements]);
 
@@ -137,7 +136,7 @@ export default function CurrentAccountsFinancial() {
             <td className="p-3"><span className={statement ? 'rounded-full bg-green-50 px-2 py-1 text-xs text-green-700' : 'rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-600'}>{statement ? 'Confirmado' : 'Sin estado'}</span><p className="mt-1 text-xs text-gray-500">Cuenta {account.active ? 'activa' : 'inactiva'}</p></td>
             <td className="p-3 text-right font-semibold tabular-nums">{statement ? money(statement.snapshot?.closingBalance) : '—'}</td>
             <td className="p-3">{date(statement?.reportDate)}</td>
-            <td className="p-3">{statement ? <button onClick={() => void openDetail(statement.id)} disabled={!!busy} className="text-primary-700 hover:underline disabled:opacity-50">{busy === statement.id ? 'Abriendo…' : 'Ver ficha'}</button> : <Link to="/current-accounts/statements" className="text-primary-700 hover:underline">Importar PDF</Link>}</td>
+            <td className="p-3">{statement ? <button onClick={() => void openDetail(statement.importId)} disabled={!!busy} className="text-primary-700 hover:underline disabled:opacity-50">{busy === statement.importId ? 'Abriendo…' : 'Ver ficha'}</button> : <Link to="/current-accounts/statements" className="text-primary-700 hover:underline">Importar PDF</Link>}</td>
           </tr>;
         })}</tbody></table></div>}
       </section>
