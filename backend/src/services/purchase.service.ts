@@ -184,17 +184,32 @@ export class PurchaseService {
       const eligibleAccount = currentAccount?.active ? currentAccount : null;
       const appliedAccountBenefits: Array<{ id: string; name: string }> = [];
       let paymentTermDays: number | null = null;
+      let pointsMultiplier = 1;
       if (eligibleAccount && (eligibleAccount.discountsEnabled || eligibleAccount.termsEnabled)) {
         const now = new Date();
         const rules = await tx.benefit.findMany({
           where: { isActive: true, isCurrentAccountOnly: true, autoApply: true,
-            type: { in: ['DESCUENTO_PORCENTUAL', 'PLAZO_PAGO'] },
+            type: { in: ['DESCUENTO_PORCENTUAL', 'PLAZO_PAGO', 'MULTIPLICADOR_PUNTOS'] },
             AND: [{ OR: [{ startDate: null }, { startDate: { lte: now } }] }, { OR: [{ endDate: null }, { endDate: { gte: now } }] }] },
           orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
         });
         let nonStackableUsed = false;
         for (const rule of rules) {
           if (rule.applicableClientIds.length && !rule.applicableClientIds.includes(client.id)) continue;
+          if (rule.type === 'MULTIPLICADOR_PUNTOS') {
+            if (eligibleAccount.otherBenefitsEnabled && pointsMultiplier === 1) {
+              const eligibleSubtotal = purchaseItems.filter(item =>
+                (!rule.applicableProducts.length || rule.applicableProducts.includes(item.productId)) &&
+                (!rule.applicableCategories.length || rule.applicableCategories.includes(item.product.category)) &&
+                (!rule.applicableBrands.length || rule.applicableBrands.includes(item.product.brand ?? ''))
+              ).reduce((sum, item) => sum + item.lineTotal, 0);
+              if (eligibleSubtotal >= Number(rule.minimumPurchase ?? 0) && eligibleSubtotal > 0) {
+                pointsMultiplier = Math.max(1, Number(rule.value));
+                appliedAccountBenefits.push({ id: rule.id, name: rule.name });
+              }
+            }
+            continue;
+          }
           if (rule.type === 'PLAZO_PAGO') {
             if (eligibleAccount.termsEnabled && paymentTermDays === null && rule.paymentTermDays) {
               paymentTermDays = rule.paymentTermDays;
@@ -283,7 +298,7 @@ export class PurchaseService {
       );
 
       // 11. Los puntos surgen exclusivamente de las reglas de puntos
-      const finalPoints = pointsResult.totalPoints;
+      const finalPoints = Math.round(pointsResult.totalPoints * pointsMultiplier);
 
       // 11b. Cuenta corriente: si el cliente tiene una cuenta activa con pintor
       //      designado, se usan los porcentajes configurados (default 70/30).
