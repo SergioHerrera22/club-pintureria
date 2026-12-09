@@ -333,6 +333,19 @@ export class AccountStatementImportService {
         create: { importId, ...snapshotData },
         update: snapshotData,
       });
+
+      // El PDF confirmado es el estado completo emitido por TGI. Reflejar
+      // su saldo final en la marca operativa "al día" sin imputar pagos ni
+      // alterar comprobantes: saldo <= 0 significa que no queda saldo deudor.
+      const closingBalance = Number(snapshotData.closingBalance);
+      if (!Number.isFinite(closingBalance)) {
+        throw new AppError(409, 'El saldo final del estado de cuenta no es válido.');
+      }
+      await tx.currentAccount.update({
+        where: { id: record.accountId },
+        data: { alDia: closingBalance <= 0 },
+      });
+
       return tx.accountStatementImport.update({
         where: { id: importId },
         data: { status: 'CONFIRMADO', confirmedAt: new Date(), confirmedById },
