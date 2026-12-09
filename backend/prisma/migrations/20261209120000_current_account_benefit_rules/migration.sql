@@ -4,3 +4,5 @@ ALTER TABLE "Purchase" ADD COLUMN "currentAccountBenefitIds" TEXT[] NOT NULL DEF
 CREATE INDEX "Benefit_isCurrentAccountOnly_isActive_idx" ON "Benefit"("isCurrentAccountOnly", "isActive");
 
 ALTER TABLE "Purchase" ADD COLUMN "currentAccountBenefitNames" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], ADD COLUMN "currentAccountDiscount" DECIMAL(12,2) NOT NULL DEFAULT 0;
+
+ALTER TABLE "Purchase" ADD COLUMN "currentAccountPointsMultiplier" DOUBLE PRECISION NOT NULL DEFAULT 1;

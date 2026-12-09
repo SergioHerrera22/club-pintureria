@@ -39,6 +39,7 @@ interface PurchaseWithDetails {
   currentAccountBenefitIds: string[];
   currentAccountBenefitNames: string[];
   currentAccountDiscount: number;
+  currentAccountPointsMultiplier: number;
   paymentTermDays: number | null;
   couponId: string | null;
   status: PurchaseStatus;
@@ -302,7 +303,14 @@ export class PurchaseService {
       );
 
       // 11. Los puntos surgen exclusivamente de las reglas de puntos
-      const finalPoints = Math.round(pointsResult.totalPoints * pointsMultiplier);
+      let finalPoints = Math.round(pointsResult.totalPoints * pointsMultiplier);
+      const maxPointsPerPurchase = await SystemConfigService.getMaxPointsPerPurchase();
+      if (maxPointsPerPurchase > 0 && finalPoints > maxPointsPerPurchase) {
+        finalPoints = maxPointsPerPurchase;
+        pointsResult.breakdown.push({ rule: 'Tope máximo por compra', type: 'LIMITE', points: 0, description: 'El beneficio de cuenta corriente no puede superar el tope configurado por compra.' });
+      } else if (pointsMultiplier > 1 && finalPoints > pointsResult.totalPoints) {
+        pointsResult.breakdown.push({ rule: 'Beneficio de cuenta corriente', type: 'BENEFICIO_CUENTA_CORRIENTE', points: finalPoints - pointsResult.totalPoints, description: 'Multiplicador de puntos aplicado por cuenta corriente.' });
+      }
 
       // 11b. Cuenta corriente: si el cliente tiene una cuenta activa con pintor
       //      designado, se usan los porcentajes configurados (default 70/30).
@@ -347,6 +355,7 @@ export class PurchaseService {
           currentAccountBenefitIds: appliedAccountBenefits.map(b => b.id),
           currentAccountBenefitNames: appliedAccountBenefits.map(b => b.name),
           currentAccountDiscount,
+          currentAccountPointsMultiplier: pointsMultiplier,
           paymentTermDays,
           pointsBalance: newBalance,
           promotionIds: pointsResult.appliedPromotions.map(p => p.promotion.id),
@@ -524,6 +533,7 @@ export class PurchaseService {
       currentAccountBenefitIds: purchase.currentAccountBenefitIds ?? [],
       currentAccountBenefitNames: purchase.currentAccountBenefitNames ?? [],
       currentAccountDiscount: Number(purchase.currentAccountDiscount ?? 0),
+      currentAccountPointsMultiplier: Number(purchase.currentAccountPointsMultiplier ?? 1),
       paymentTermDays: purchase.paymentTermDays ?? null,
       couponId: purchase.couponId,
       status: purchase.status,
