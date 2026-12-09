@@ -38,7 +38,7 @@ const requestEditValidation = z.object({
     observation: z.string().min(10, 'Explicá el motivo del cambio (mínimo 10 caracteres)').max(1000),
   }),
 });
-router.post('/:id/edit-request', authenticate, authorize('CAJERA', 'ADMIN', 'VENDEDOR'), validate(requestEditValidation), currentAccountController.requestEdit);
+router.post('/:id/edit-request', authenticate, authorize('CAJERA', 'ADMIN', 'VENDEDOR'), requireMenuPermission('cuentas-corrientes'), validate(requestEditValidation), currentAccountController.requestEdit);
 
 // Edición directa del admin
 const adminUpdateValidation = z.object({
@@ -53,14 +53,14 @@ const adminUpdateValidation = z.object({
     canRedeemProducts: z.boolean().optional(),
   }),
 });
-router.patch('/:id', authenticate, authorize('ADMIN'), validate(adminUpdateValidation), currentAccountController.adminUpdate);
+router.patch('/:id', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), validate(adminUpdateValidation), currentAccountController.adminUpdate);
 
 // ===== SOLICITUDES DE EDICIÓN =====
 // Listado de solicitudes (admin)
-router.get('/edit-requests', authenticate, authorize('ADMIN'), currentAccountController.listEditRequests);
+router.get('/edit-requests', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), currentAccountController.listEditRequests);
 
 // Solicitudes del propio usuario (cajera/vendedor)
-router.get('/edit-requests/mine', authenticate, authorize('CAJERA', 'ADMIN', 'VENDEDOR'), currentAccountController.getMyEditRequests);
+router.get('/edit-requests/mine', authenticate, authorize('CAJERA', 'ADMIN', 'VENDEDOR'), requireMenuPermission('cuentas-corrientes'), currentAccountController.getMyEditRequests);
 
 // Aprobar / rechazar una solicitud (admin)
 const approveValidation = z.object({
@@ -73,7 +73,7 @@ const rejectValidation = z.object({
     reason: z.string().min(5, 'Indicá el motivo del rechazo (mínimo 5 caracteres)').max(1000),
   }),
 });
-router.post('/edit-requests/:id/approve', authenticate, authorize('ADMIN'), validate(approveValidation), currentAccountController.approveEdit);
-router.post('/edit-requests/:id/reject', authenticate, authorize('ADMIN'), validate(rejectValidation), currentAccountController.rejectEdit);
+router.post('/edit-requests/:id/approve', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), validate(approveValidation), currentAccountController.approveEdit);
+router.post('/edit-requests/:id/reject', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes'), validate(rejectValidation), currentAccountController.rejectEdit);
 
 export default router;
