@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStatementText } from '../src/services/accountStatementParser.service.js';
+import { parseStatementText, extractStatementPdf } from '../src/services/accountStatementParser.service.js';
 
 const header = [
   'Fecha 22/10/2026 Página 1',
@@ -61,4 +61,16 @@ test('detecta una numeración de página interrumpida', () => {
   wrongPage[0] = 'Fecha 22/10/2026 Página 3';
   const parsed = parseStatementText([header, wrongPage]);
   assert.ok(parsed.errors.some(error => error.includes('numeración del PDF no coincide')));
+});
+
+
+test('extrae un PDF digital completo usando PDF.js en Node', async () => {
+  const pdf = Buffer.from('JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSCj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nIC9OYW1lIC9GMSAvU3VidHlwZSAvVHlwZTEgL1R5cGUgL0ZvbnQKPj4KZW5kb2JqCjMgMCBvYmoKPDwKL0NvbnRlbnRzIDcgMCBSIC9NZWRpYUJveCBbIDAgMCA2MTIgNzkyIF0gL1BhcmVudCA2IDAgUiAvUmVzb3VyY2VzIDw8Ci9Gb250IDEgMCBSIC9Qcm9jU2V0IFsgL1BERiAvVGV4dCAvSW1hZ2VCIC9JbWFnZUMgL0ltYWdlSSBdCj4+IC9Sb3RhdGUgMCAvVHJhbnMgPDwKCj4+IAogIC9UeXBlIC9QYWdlCj4+CmVuZG9iago0IDAgb2JqCjw8Ci9QYWdlTW9kZSAvVXNlTm9uZSAvUGFnZXMgNiAwIFIgL1R5cGUgL0NhdGFsb2cKPj4KZW5kb2JqCjUgMCBvYmoKPDwKL0F1dGhvciAoYW5vbnltb3VzKSAvQ3JlYXRpb25EYXRlIChEOjIwMjYxMjA5MTEzNzAzKzAwJzAwJykgL0NyZWF0b3IgKGFub255bW91cykgL0tleXdvcmRzICgpIC9Nb2REYXRlIChEOjIwMjYxMjA5MTEzNzAzKzAwJzAwJykgL1Byb2R1Y2VyIChSZXBvcnRMYWIgUERGIExpYnJhcnkgLSBcKG9wZW5zb3VyY2VcKSkgCiAgL1N1YmplY3QgKHVuc3BlY2lmaWVkKSAvVGl0bGUgKHVudGl0bGVkKSAvVHJhcHBlZCAvRmFsc2UKPj4KZW5kb2JqCjYgMCBvYmoKPDwKL0NvdW50IDEgL0tpZHMgWyAzIDAgUiBdIC9UeXBlIC9QYWdlcwo+PgplbmRvYmoKNyAwIG9iago8PAovRmlsdGVyIFsgL0FTQ0lJODVEZWNvZGUgL0ZsYXRlRGVjb2RlIF0gL0xlbmd0aCAzOTEKPj4Kc3RyZWFtCkdhc2FrYj4sci8mQTdgZmpwM0FYRnJmPS9cM1hlKlYmZzJVMzspOFghSjlsLUQ+QVtPS1NnZmhKTG1wKGYkPFgrZkY3PitMUkwwO11nXUdBWV83RS4vInBBJj1QMCVWa0ZZVT9MYyoiLFw2OWw0WTM4XUhhTSxnamtjUz5ZP3VJWHRBMjQuTkFjRCo/QV1QUVhQJUdVdEFjT3JZcWVgLU8yZixIWiopXGc/aVRnSTRRcF9CR1VWOXFYUk0zcDhcNjM1YlQjRmtVVTNYdD5NNTZpVVQmcWJKZT9iLEteSyVCPDpYOkxPMVJpTzNrSiNdXXAvcD1ORCJGWytdVGBtOmhBPlcxaGRzSmkwKUJiT2xDc2FwanRYaGAkRUxWWC8iX0RjIVo9cTBQUydtSjE0ZjA+a1haIjxpJzhZTjg2TGdwM1s6MlU9ZUNEW2JdIWUyaWtFZGxuMHIwLU9XWTInOT5BOkdvWildMkhqLzdGPyFTTSM1S2xeM1NlP08oKVJGPyYncVc7fj5lbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA4CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDA2MSAwMDAwMCBuIAowMDAwMDAwMDkyIDAwMDAwIG4gCjAwMDAwMDAxOTkgMDAwMDAgbiAKMDAwMDAwMDM5MiAwMDAwMCBuIAowMDAwMDAwNDYwIDAwMDAwIG4gCjAwMDAwMDA3MjEgMDAwMDAgbiAKMDAwMDAwMDc4MCAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9JRCAKWzxkZTYwMmZjODNmZDJkYTZiMmQwN2UxNzQzYjAwZmJmOT48ZGU2MDJmYzgzZmQyZGE2YjJkMDdlMTc0M2IwMGZiZjk+XQolIFJlcG9ydExhYiBnZW5lcmF0ZWQgUERGIGRvY3VtZW50IC0tIGRpZ2VzdCAob3BlbnNvdXJjZSkKCi9JbmZvIDUgMCBSCi9Sb290IDQgMCBSCi9TaXplIDgKPj4Kc3RhcnR4cmVmCjEyNjEKJSVFT0YK', 'base64');
+  const parsed = await extractStatementPdf(pdf);
+  assert.equal(parsed.pageCount, 1);
+  assert.equal(parsed.cuit, '30718632605');
+  assert.equal(parsed.movements.length, 1);
+  assert.equal(parsed.movements[0].documentType, 'FC A');
+  assert.equal(parsed.closingBalance, '1586012.76');
+  assert.deepEqual(parsed.errors, []);
 });
