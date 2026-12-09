@@ -6,12 +6,17 @@ on:
     branches:
       - master
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -25,5 +30,28 @@ jobs:
       - name: Install root build runner
         run: npm install --ignore-scripts
 
-      - name: Build exactly as Hostinger
+      - name: Build backend and frontend
         run: npm run build
+
+      - name: Verify current-accounts financial UI is embedded
+        run: |
+          test -f backend/frontend-dist/index.html
+          grep -R -Fq '/current-accounts/financial' backend/frontend-dist/assets
+          grep -R -Fq 'Finanzas Ctas. Ctes.' backend/frontend-dist/assets
+          echo "OK: dashboard financiero presente en el frontend embebido"
+
+      # Hostinger is configured with Application root=backend and cannot see
+      # the sibling frontend directory. Commit the already-built SPA into the
+      # backend folder so Hostinger only needs to compile/start the API.
+      - name: Sync compiled frontend for Hostinger backend-root deployment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/frontend-dist
+          if git diff --cached --quiet; then
+            echo "Frontend embebido ya está actualizado."
+          else
+            git commit -m "chore: sync compiled frontend for Hostinger"
+            git push
+          fi
