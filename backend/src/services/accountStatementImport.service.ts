@@ -93,7 +93,8 @@ async function downloadPrivatePdf(storageKey: string): Promise<Buffer> {
 }
 
 function safeOriginalName(name: string): string {
-  const base = path.basename(name || 'estado-de-cuenta.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const fileName = (name || 'estado-de-cuenta.pdf').split(/[\\/]/).pop() || 'estado-de-cuenta.pdf';
+  const base = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
   return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
 }
 
