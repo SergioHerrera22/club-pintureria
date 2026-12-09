@@ -1,44 +1,46 @@
 # Despliegue de Club Robles en Hostinger
 
-## Configuración obligatoria de la aplicación Node.js
+## Configuración de la aplicación Node.js
 
-El repositorio contiene dos proyectos hermanos: `backend/` y `frontend/`. Hostinger debe recibir el repositorio completo para poder compilar ambos. **No configurar `backend` como raíz de la aplicación**, porque en ese caso Hostinger omite `frontend/` y el build no puede encontrar sus archivos ni su `package-lock.json`.
+Hostinger está configurado para seleccionar una carpeta como raíz y no permite elegir la raíz completa del repositorio desde el selector. Por eso se mantiene el backend como raíz y se prepara el frontend antes de que Hostinger publique.
 
-Configurar la aplicación en hPanel así:
+Configurar hPanel así:
 
 | Campo | Valor |
 |---|---|
 | Repositorio | `SergioHerrera22/club-pintureria` |
 | Rama | `master` |
-| Directorio raíz / Application root | `.` (raíz del repositorio; no `backend`) |
+| Directorio raíz / Application root | `backend` |
 | Comando de build | `npm run build` |
-| Archivo de inicio / Entry file | `backend/dist/index.js` |
+| Archivo de inicio / Entry file | `dist/index.js` |
 | Versión Node.js | `22.x` |
+| Gestor de paquetes | `npm` |
 | Directorio de salida | Ninguno |
 
-## Qué hace el build raíz
+## Cómo se entrega el frontend actualizado
 
-El `package.json` de la raíz orquesta los pasos usando los lockfiles que ya pertenecen a cada proyecto:
+El workflow de GitHub Actions `.github/workflows/hostinger-build.yml` realiza el trabajo que Hostinger no puede hacer desde la carpeta `backend`:
 
-1. Instala backend con `npm ci --include=dev`.
-2. Instala frontend con `npm ci --include=dev`.
-3. Compila Vite y copia `frontend/dist` a `backend/frontend-dist`.
-4. Compila TypeScript del backend a `backend/dist`.
+1. Instala las dependencias del backend y del frontend desde sus respectivos lockfiles.
+2. Compila el frontend con Vite.
+3. Copia el resultado a `backend/frontend-dist`.
+4. Comprueba que el dashboard `/current-accounts/financial` y el menú financiero estén incluidos.
+5. En los pushes a `master`, guarda el frontend compilado actualizado en `backend/frontend-dist` mediante un commit automático.
 
-El servidor Express busca el frontend en `backend/frontend-dist` cuando se ejecuta `backend/dist/index.js`, por lo que el frontend compilado queda dentro del directorio del backend y se sirve desde el mismo origen.
+Ese commit actualiza el repositorio y dispara el despliegue automático de Hostinger. Hostinger, con raíz `backend`, recibe el frontend ya compilado junto al backend y ejecuta `tsc`. El servidor Express sirve `backend/frontend-dist`.
 
 ## Variables y datos
 
-Este cambio de despliegue no requiere modificar variables de entorno, credenciales, Supabase, PostgreSQL ni datos productivos. Mantener las variables actuales del backend. Para Storage, `SUPABASE_URL` debe ser la URL base del proyecto, sin `/rest/v1`.
+Este procedimiento no modifica variables de entorno, credenciales, Supabase, PostgreSQL, migraciones ni datos productivos. Mantener las variables actuales del backend.
 
 ## Verificación posterior
 
-Después de guardar la configuración, ejecutar un despliegue y comprobar:
+Después del despliegue automático, comprobar:
 
-- El build termina con código 0.
-- Los logs muestran `OK: frontend embebido en backend/frontend-dist`.
-- Los logs de inicio muestran `Frontend servido desde:` apuntando a `backend/frontend-dist`.
-- `GET /health` responde y muestra `frontend: "served"`.
-- El HTML público referencia los assets del build recién desplegado.
+- El commit más reciente de master contiene el mensaje `chore: sync compiled frontend for Hostinger`.
+- Los logs de inicio muestran `Frontend servido desde:` apuntando a `frontend-dist`.
+- El HTML público referencia assets distintos de los anteriores `index-C0Gkk4ea.js` y `index-BnH7iUe-.css`.
+- El menú `Finanzas Ctas. Ctes.` aparece para ADMIN.
+- `/current-accounts/financial` abre el dashboard sin redirigir al inicio.
 
-No considerar exitoso el despliegue solo porque Hostinger indique que el proceso de publicación terminó: verificar también el frontend servido y las rutas de la aplicación.
+No considerar exitoso el despliegue solo porque Hostinger indique que terminó: verificar también el frontend realmente servido.
