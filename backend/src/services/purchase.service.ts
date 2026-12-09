@@ -488,7 +488,7 @@ export class PurchaseService {
     cashier: any,
     pointsResult: { totalPoints: number; breakdown: any[]; appliedPromotions: any[] },
     appliedCoupon: any,
-    currentAccountInfo?: { id: string | null; clientPoints: number; painterPoints: number; painterName: string | null; painterDni: string | null }
+    currentAccountInfo?: { id: string | null; clientPoints: number; painterPoints: number; painterName: string | null; painterDni: string | null; benefitNames: string[]; paymentTermDays: number | null }
   ): PurchaseWithDetails {
     return {
       id: purchase.id,
@@ -546,6 +546,8 @@ export class PurchaseService {
             painterPoints: currentAccountInfo.painterPoints,
             painterName: currentAccountInfo.painterName,
             painterDni: currentAccountInfo.painterDni,
+            benefitNames: currentAccountInfo.benefitNames,
+            paymentTermDays: currentAccountInfo.paymentTermDays,
           }
         : null,
     };
@@ -577,6 +579,8 @@ export class PurchaseService {
       pointsEarned: purchase.pointsEarned,
       pointsBalance: purchase.pointsBalance,
       promotionIds: purchase.promotionIds,
+      currentAccountBenefitIds: purchase.currentAccountBenefitIds ?? [],
+      paymentTermDays: purchase.paymentTermDays ?? null,
       couponId: purchase.couponId,
       status: purchase.status,
       notes: purchase.notes,
@@ -615,13 +619,15 @@ export class PurchaseService {
       appliedCoupon: null,
       pointsBreakdown: [],
       currentAccount:
-        purchase.currentAccountId && (purchase.clientPoints !== purchase.pointsEarned || purchase.painterPoints > 0)
+        purchase.currentAccountId
           ? {
               id: purchase.currentAccountId,
               clientPoints: purchase.clientPoints,
               painterPoints: purchase.painterPoints,
               painterName: purchase.painter ? `${purchase.painter.firstName} ${purchase.painter.lastName}` : null,
               painterDni: purchase.painter?.dni ?? null,
+              benefitNames: [],
+              paymentTermDays: purchase.paymentTermDays ?? null,
             }
           : null,
     };
