@@ -391,6 +391,8 @@ model Purchase {
   pointsBalance Int            @default(0)
   promotionIds  String[]
   currentAccountBenefitIds String[] @default([])
+  currentAccountBenefitNames String[] @default([])
+  currentAccountDiscount Decimal @default(0) @db.Decimal(12, 2)
   paymentTermDays Int?
   couponId      String?
   status        PurchaseStatus @default(COMPLETADA)

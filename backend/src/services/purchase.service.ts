@@ -37,6 +37,8 @@ interface PurchaseWithDetails {
   pointsBalance: number;
   promotionIds: string[];
   currentAccountBenefitIds: string[];
+  currentAccountBenefitNames: string[];
+  currentAccountDiscount: number;
   paymentTermDays: number | null;
   couponId: string | null;
   status: PurchaseStatus;
@@ -184,6 +186,7 @@ export class PurchaseService {
       const eligibleAccount = currentAccount?.active ? currentAccount : null;
       const appliedAccountBenefits: Array<{ id: string; name: string }> = [];
       let paymentTermDays: number | null = null;
+      let currentAccountDiscount = 0;
       let pointsMultiplier = 1;
       if (eligibleAccount && (eligibleAccount.discountsEnabled || eligibleAccount.termsEnabled)) {
         const now = new Date();
@@ -240,6 +243,7 @@ export class PurchaseService {
           });
           const applied = Math.round((discountAmount - remaining) * 100) / 100;
           totalDiscount += applied;
+          currentAccountDiscount += applied;
           taxableAmount -= applied;
           appliedAccountBenefits.push({ id: rule.id, name: rule.name });
           if (!rule.stackable) nonStackableUsed = true;
@@ -341,6 +345,8 @@ export class PurchaseService {
           painterId: painterUser?.id ?? null,
           currentAccountId: eligibleAccount?.id ?? null,
           currentAccountBenefitIds: appliedAccountBenefits.map(b => b.id),
+          currentAccountBenefitNames: appliedAccountBenefits.map(b => b.name),
+          currentAccountDiscount,
           paymentTermDays,
           pointsBalance: newBalance,
           promotionIds: pointsResult.appliedPromotions.map(p => p.promotion.id),
@@ -516,6 +522,8 @@ export class PurchaseService {
       pointsBalance: purchase.pointsBalance,
       promotionIds: purchase.promotionIds,
       currentAccountBenefitIds: purchase.currentAccountBenefitIds ?? [],
+      currentAccountBenefitNames: purchase.currentAccountBenefitNames ?? [],
+      currentAccountDiscount: Number(purchase.currentAccountDiscount ?? 0),
       paymentTermDays: purchase.paymentTermDays ?? null,
       couponId: purchase.couponId,
       status: purchase.status,
@@ -641,7 +649,7 @@ export class PurchaseService {
               painterPoints: purchase.painterPoints,
               painterName: purchase.painter ? `${purchase.painter.firstName} ${purchase.painter.lastName}` : null,
               painterDni: purchase.painter?.dni ?? null,
-              benefitNames: [],
+              benefitNames: purchase.currentAccountBenefitNames ?? [],
               paymentTermDays: purchase.paymentTermDays ?? null,
             }
           : null,
