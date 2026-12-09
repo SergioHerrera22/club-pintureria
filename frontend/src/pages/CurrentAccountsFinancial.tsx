@@ -36,7 +36,7 @@ type Detail = {
 const money = (value: unknown) => value == null ? '—' : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(Number(value));
 const date = (value: string | null | undefined) => {
   if (!value) return '—';
-  const match = String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : new Date(value).toLocaleDateString('es-AR');
 };
 
