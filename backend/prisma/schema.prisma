@@ -290,6 +290,16 @@ model Benefit {
   startDate    DateTime?
   endDate      DateTime?
   autoApply    Boolean     @default(false)
+  isCurrentAccountOnly Boolean @default(false)
+  minimumPurchase Decimal? @db.Decimal(12, 2)
+  maximumDiscount Decimal? @db.Decimal(12, 2)
+  paymentTermDays Int?
+  applicableCategories String[] @default([])
+  applicableBrands String[] @default([])
+  applicableProducts String[] @default([])
+  applicableClientIds String[] @default([])
+  stackable Boolean @default(false)
+  priority Int @default(0)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -380,6 +390,8 @@ model Purchase {
   pointsEarned  Int            @default(0)
   pointsBalance Int            @default(0)
   promotionIds  String[]
+  currentAccountBenefitIds String[] @default([])
+  paymentTermDays Int?
   couponId      String?
   status        PurchaseStatus @default(COMPLETADA)
   notes         String?
@@ -736,6 +748,7 @@ enum ChallengeType {
 
 enum BenefitType {
   DESCUENTO_PORCENTUAL
+  PLAZO_PAGO
   ENVIO_GRATIS
   MULTIPLICADOR_PUNTOS
   PRODUCTO_BONIFICADO

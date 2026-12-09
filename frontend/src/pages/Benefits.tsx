@@ -7,7 +7,7 @@ import { cn } from '../lib/utils';
 import { useToast } from '../components/Toast';
 import { Plus, Search, Edit, Trash2, Loader2, Shield, Sparkles, Gift, Zap, Calendar, CheckCircle, ChevronRight, Crown, Send } from 'lucide-react';
 
-const benefitTypeSchema = z.enum(['DESCUENTO_PORCENTUAL', 'ENVIO_GRATIS', 'MULTIPLICADOR_PUNTOS', 'PRODUCTO_BONIFICADO', 'ACCESO_ANTICIPADO', 'REGALO_CUMPLEANOS', 'ATENCION_PRIORITARIA']);
+const benefitTypeSchema = z.enum(['DESCUENTO_PORCENTUAL', 'PLAZO_PAGO', 'ENVIO_GRATIS', 'MULTIPLICADOR_PUNTOS', 'PRODUCTO_BONIFICADO', 'ACCESO_ANTICIPADO', 'REGALO_CUMPLEANOS', 'ATENCION_PRIORITARIA']);
 
 const benefitSchema = z.object({
   name: z.string().min(1, 'Nombre requerido'),
@@ -18,7 +18,10 @@ const benefitSchema = z.object({
   isActive: z.boolean().default(true),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
-  autoApply: z.boolean().default(false),
+  autoApply: z.boolean().default(false), isCurrentAccountOnly: z.boolean().default(false), minimumPurchase: z.number().nonnegative().optional(),
+  maximumDiscount: z.number().positive().optional(), paymentTermDays: z.number().int().min(1).max(365).optional(),
+  applicableCategoriesText: z.string().optional(), applicableBrandsText: z.string().optional(), applicableProductsText: z.string().optional(),
+  stackable: z.boolean().default(false), priority: z.number().int().min(0).max(1000).default(0),
 });
 
 type BenefitForm = z.infer<typeof benefitSchema>;
@@ -33,7 +36,9 @@ interface Benefit {
   isActive: boolean;
   startDate?: string;
   endDate?: string;
-  autoApply: boolean;
+  autoApply: boolean; isCurrentAccountOnly?: boolean; minimumPurchase?: number | null; maximumDiscount?: number | null;
+  paymentTermDays?: number | null; applicableCategories?: string[]; applicableBrands?: string[]; applicableProducts?: string[]; applicableClientIds?: string[];
+  stackable?: boolean; priority?: number;
   createdAt: string;
 }
 
@@ -89,7 +94,8 @@ export default function Benefits() {
       isActive: true,
       startDate: '',
       endDate: '',
-      autoApply: false,
+      autoApply: false, isCurrentAccountOnly: false, stackable: false, priority: 0,
+      applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '',
     },
   });
 
@@ -117,7 +123,10 @@ export default function Benefits() {
         imageUrl: data.imageUrl || undefined,
         startDate: data.startDate ? new Date(data.startDate) : undefined,
         endDate: data.endDate ? new Date(data.endDate) : undefined,
-        type: data.type as 'DESCUENTO_PORCENTUAL' | 'ENVIO_GRATIS' | 'MULTIPLICADOR_PUNTOS' | 'PRODUCTO_BONIFICADO' | 'ACCESO_ANTICIPADO' | 'REGALO_CUMPLEANOS' | 'ATENCION_PRIORITARIA',
+        applicableCategories: (data.applicableCategoriesText || '').split(',').map(v => v.trim()).filter(Boolean),
+        applicableBrands: (data.applicableBrandsText || '').split(',').map(v => v.trim()).filter(Boolean),
+        applicableProducts: (data.applicableProductsText || '').split(',').map(v => v.trim()).filter(Boolean),
+        type: data.type as 'DESCUENTO_PORCENTUAL' | 'PLAZO_PAGO' | 'ENVIO_GRATIS' | 'MULTIPLICADOR_PUNTOS' | 'PRODUCTO_BONIFICADO' | 'ACCESO_ANTICIPADO' | 'REGALO_CUMPLEANOS' | 'ATENCION_PRIORITARIA',
       };
       if (editingBenefit) {
         await api.put(`/benefits/${editingBenefit.id}`, payload);
@@ -159,7 +168,11 @@ export default function Benefits() {
       isActive: benefit.isActive,
       startDate: benefit.startDate ? benefit.startDate.split('T')[0] : '',
       endDate: benefit.endDate ? benefit.endDate.split('T')[0] : '',
-      autoApply: benefit.autoApply,
+      autoApply: benefit.autoApply, isCurrentAccountOnly: benefit.isCurrentAccountOnly ?? false,
+      minimumPurchase: benefit.minimumPurchase ?? undefined, maximumDiscount: benefit.maximumDiscount ?? undefined,
+      paymentTermDays: benefit.paymentTermDays ?? undefined, applicableCategoriesText: (benefit.applicableCategories ?? []).join(', '),
+      applicableBrandsText: (benefit.applicableBrands ?? []).join(', '), applicableProductsText: (benefit.applicableProducts ?? []).join(', '),
+      stackable: benefit.stackable ?? false, priority: benefit.priority ?? 0,
     });
     setShowModal(true);
   };
@@ -317,7 +330,7 @@ export default function Benefits() {
                 <div>
                   <label className="label">Tipo</label>
                   <select {...form.register('type')} className="input">
-                    <option value="DESCUENTO_PORCENTUAL">Descuento %</option>
+                    <option value="DESCUENTO_PORCENTUAL">Descuento %</option><option value="PLAZO_PAGO">Plazo de pago</option>
                     <option value="ENVIO_GRATIS">Envío Gratis</option>
                     <option value="MULTIPLICADOR_PUNTOS">Multiplicador Puntos</option>
                     <option value="PRODUCTO_BONIFICADO">Producto Bonificado</option>
@@ -335,6 +348,20 @@ export default function Benefits() {
                 <label className="label">Valor</label>
                 <input type="number" min="0.1" step="0.1" {...form.register('value', { valueAsNumber: true })} className="input" />
                 {form.formState.errors.value && <p className="text-sm text-red-600 mt-1">{form.formState.errors.value.message}</p>}
+              </div>
+              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-3">
+                <label className="flex items-center gap-2 text-sm font-medium text-blue-900"><input type="checkbox" {...form.register('isCurrentAccountOnly')} /> Exclusivo para cuentas corrientes</label>
+                <p className="text-xs text-blue-800">Se valida en el servidor al registrar ventas de clientes con cuenta activa.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><label className="label">Compra mínima ($)</label><input type="number" min="0" step="0.01" {...form.register('minimumPurchase', { valueAsNumber: true })} className="input" /></div>
+                  <div><label className="label">Tope descuento ($)</label><input type="number" min="0.01" step="0.01" {...form.register('maximumDiscount', { valueAsNumber: true })} className="input" /></div>
+                  <div><label className="label">Plazo de pago (días)</label><input type="number" min="1" max="365" {...form.register('paymentTermDays', { valueAsNumber: true })} className="input" /></div>
+                  <div><label className="label">Prioridad</label><input type="number" min="0" max="1000" {...form.register('priority', { valueAsNumber: true })} className="input" /></div>
+                </div>
+                <div><label className="label">Categorías (separadas por coma)</label><input {...form.register('applicableCategoriesText')} className="input" /></div>
+                <div><label className="label">Marcas (separadas por coma)</label><input {...form.register('applicableBrandsText')} className="input" /></div>
+                <div><label className="label">Productos (IDs separados por coma)</label><input {...form.register('applicableProductsText')} className="input" /></div>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...form.register('stackable')} /> Acumulable con otros descuentos</label>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

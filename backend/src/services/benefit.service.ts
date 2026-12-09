@@ -70,6 +70,9 @@ export class BenefitService {
     startDate?: Date;
     endDate?: Date;
     autoApply?: boolean;
+    isCurrentAccountOnly?: boolean; minimumPurchase?: number; maximumDiscount?: number; paymentTermDays?: number;
+    applicableCategories?: string[]; applicableBrands?: string[]; applicableProducts?: string[]; applicableClientIds?: string[];
+    stackable?: boolean; priority?: number;
   }) {
     return prisma.benefit.create({ data });
   }
@@ -83,7 +86,9 @@ export class BenefitService {
     isActive: boolean;
     startDate?: Date;
     endDate?: Date;
-    autoApply: boolean;
+    autoApply: boolean; isCurrentAccountOnly: boolean; minimumPurchase: number | null; maximumDiscount: number | null;
+    paymentTermDays: number | null; applicableCategories: string[]; applicableBrands: string[]; applicableProducts: string[];
+    applicableClientIds: string[]; stackable: boolean; priority: number;
   }>) {
     return prisma.benefit.update({
       where: { id },
