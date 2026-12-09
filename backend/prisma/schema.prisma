@@ -304,6 +304,7 @@ model Benefit {
   updatedAt    DateTime    @updatedAt
 
   @@index([isActive])
+  @@index([isCurrentAccountOnly, isActive])
 }
 
 model CustomerQR {
