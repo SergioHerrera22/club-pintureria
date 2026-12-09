@@ -9,7 +9,7 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const STORAGE_BUCKET = 'account-statements';
 
 function storageConfig() {
-  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\\/+$/, '');
+  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) {
     throw new AppError(500, 'Falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en el backend.');
