@@ -1,0 +1,12 @@
+{
+  "name": "club-pintureria-hostinger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build orchestration for the Club Pintureria Hostinger Node.js application",
+  "scripts": {
+    "build": "npm --prefix backend ci --include=dev && npm --prefix frontend ci --include=dev && npm --prefix frontend run build:embed && npm --prefix backend run build"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
