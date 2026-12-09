@@ -7,6 +7,10 @@ type Account = {
   id: string;
   active: boolean;
   alDia: boolean;
+  discountsEnabled: boolean;
+  termsEnabled: boolean;
+  otherBenefitsEnabled: boolean;
+  canRedeemProducts: boolean;
   razonSocial: string;
   cuit: string | null;
   client: { name: string; dni: string; branch?: { name: string } | null };
@@ -119,12 +123,13 @@ export default function CurrentAccountsFinancial() {
     </div>
 
     {loading && !finance ? <div className="rounded-xl border bg-white p-12 text-center text-gray-500"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" /> Cargando información financiera…</div> : <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas corrientes</p><p className="mt-1 text-2xl font-bold">{accounts.length}</p><p className="text-xs text-gray-500">{accounts.filter(a => a.active).length} activas</p></div>
         <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Con estado confirmado</p><p className="mt-1 text-2xl font-bold">{summary.accountsWithConfirmedStatement ?? latestByAccount.size}</p></div>
         <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo consolidado importado</p><p className="mt-1 text-xl font-bold">{money(summary.consolidatedImportedBalance)}</p><p className="text-xs text-gray-500">Última versión por cuenta</p></div>
         <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas con saldo positivo</p><p className="mt-1 text-2xl font-bold">{summary.accountsWithPositiveBalance ?? 0}</p></div>
         <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Importaciones observadas</p><p className="mt-1 text-2xl font-bold">{summary.observedImports ?? 0}</p><p className="text-xs text-gray-500">Requieren revisión</p></div>
+        <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Deuda vencida real</p><p className="mt-1 text-lg font-bold">No determinable</p><p className="text-xs text-gray-500">Sin imputaciones TGI disponibles</p></div>
       </div>
 
       <section className="overflow-hidden rounded-xl border bg-white">
@@ -132,11 +137,18 @@ export default function CurrentAccountsFinancial() {
           <div><h2 className="font-semibold">Ficha financiera por cuenta</h2><p className="text-xs text-gray-500">Seleccioná una cuenta para consultar el último estado confirmado y sus movimientos.</p></div>
           <label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" /><input className="input pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar razón social, cliente, DNI…" /></label>
         </div>
-        {filteredAccounts.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">No hay cuentas que coincidan con la búsqueda.</p> : <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50 text-left text-xs text-gray-500"><tr><th className="p-3">Cuenta / cliente</th><th className="p-3">Pintor designado</th><th className="p-3">Estado PDF</th><th className="p-3 text-right">Saldo informado</th><th className="p-3">Fecha informe</th><th className="p-3">Acción</th></tr></thead><tbody className="divide-y">{filteredAccounts.map(account => {
+        {filteredAccounts.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">No hay cuentas que coincidan con la búsqueda.</p> : <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50 text-left text-xs text-gray-500"><tr><th className="p-3">Cuenta / cliente</th><th className="p-3">Pintor designado</th><th className="p-3">Beneficios</th><th className="p-3">Estado PDF</th><th className="p-3 text-right">Saldo informado</th><th className="p-3">Fecha informe</th><th className="p-3">Acción</th></tr></thead><tbody className="divide-y">{filteredAccounts.map(account => {
           const statement = latestByAccount.get(account.id);
+          const enabledBenefits = [
+            account.discountsEnabled ? 'Descuentos' : null,
+            account.termsEnabled ? 'Plazos de pago' : null,
+            account.otherBenefitsEnabled ? 'Otros beneficios' : null,
+            account.canRedeemProducts ? 'Canje de productos' : null,
+          ].filter(Boolean) as string[];
           return <tr key={account.id} className="hover:bg-gray-50">
             <td className="p-3"><p className="font-medium">{account.razonSocial || account.client.name}</p><p className="text-xs text-gray-500">{account.client.name} · DNI {account.client.dni}</p><p className="text-xs text-gray-400">{account.client.branch?.name || 'Sucursal no informada'}</p></td>
             <td className="p-3">{account.painter?.name || 'Sin pintor'}{account.painter && <p className="text-xs text-gray-500">DNI {account.painter.dni}</p>}</td>
+            <td className="p-3"><div className="flex max-w-xs flex-wrap gap-1">{enabledBenefits.length ? enabledBenefits.map(benefit => <span key={benefit} className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700">{benefit}</span>) : <span className="text-xs text-gray-400">Sin beneficios</span>}</div></td>
             <td className="p-3"><span className={statement ? 'rounded-full bg-green-50 px-2 py-1 text-xs text-green-700' : 'rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-600'}>{statement ? 'Confirmado' : 'Sin estado'}</span><p className="mt-1 text-xs text-gray-500">{statement ? (Number(statement.snapshot.closingBalance) > 0 ? 'Con saldo pendiente' : 'Sin saldo deudor') : 'Estado financiero no importado'}</p><p className="text-xs text-gray-500">Cuenta {account.active ? 'activa' : 'inactiva'}</p></td>
             <td className="p-3 text-right font-semibold tabular-nums">{statement ? money(statement.snapshot?.closingBalance) : '—'}</td>
             <td className="p-3">{date(statement?.reportDate)}</td>
