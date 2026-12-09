@@ -30,9 +30,6 @@ export default function AccountStatements() {
  const reject=async(row:Row)=>{const reason=window.prompt('Motivo del rechazo (mínimo 5 caracteres):');if(!reason)return;setBusy(row.id);try{await api.post('/current-accounts/statements/'+row.id+'/reject',{reason});toast('success','Importación rechazada.');setDetail(null);await load();}catch(e:any){setError(e.response?.data?.error||'No se pudo rechazar.');}finally{setBusy('');}};
  const download=async(row:Row)=>{try{const r=await api.get('/current-accounts/statements/'+row.id+'/file',{responseType:'blob'});const u=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=u;a.download=row.originalName;a.click();URL.revokeObjectURL(u);}catch(e:any){setError(e.response?.data?.error||'No se pudo descargar.');}};
  const visible=rows.filter(r=>!accountId||r.accountId===accountId);
- const latestConfirmed=new Map<string,Row>();
- visible.filter(r=>r.status==='CONFIRMADO'&&r.snapshot).forEach(r=>{if(!latestConfirmed.has(r.accountId))latestConfirmed.set(r.accountId,r);});
- const confirmed=Array.from(latestConfirmed.values());
  const totalDebtCents=Math.round(Number(finance?.summary?.consolidatedImportedBalance||0)*100);
  const accountsWithBalance=Number(finance?.summary?.accountsWithPositiveBalance||0);
  const observed=Number(finance?.summary?.observedImports||0);
