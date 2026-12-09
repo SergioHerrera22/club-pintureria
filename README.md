@@ -257,6 +257,19 @@ Las reglas tienen **prioridad** (mayor prioridad = se aplica primero) y **vigenc
 | CORS_ORIGIN | Origen frontend permitido | Sí |
 | FRONTEND_URL | URL pública del frontend | Sí |
 
+## Almacenamiento privado de estados de cuenta (Supabase)
+
+Los PDF originales de estados de cuenta se guardan en el bucket privado `account-statements` de Supabase Storage. PostgreSQL conserva los metadatos, el SHA-256 y el estado de cada importación.
+
+Configurar estas variables **únicamente en el entorno del backend** (en Hostinger: variables de entorno de la aplicación Node.js):
+
+- `SUPABASE_URL`: URL del proyecto Supabase de Robles Club.
+- `SUPABASE_SERVICE_ROLE_KEY`: clave `service_role` del mismo proyecto. Es un secreto de servidor: nunca colocarla en variables `VITE_*`, el frontend, el repositorio ni compartirla por chat.
+
+El bucket debe existir con nombre exacto `account-statements` y permanecer **privado**. El backend accede mediante la API de Storage usando la clave de servicio; los PDF no se exponen mediante URLs públicas. La descarga pasa por una ruta autenticada y restringida a administradores.
+
+Después de configurar las variables, reiniciar la aplicación Node.js. No habilitar la carga en producción hasta verificar una subida, descarga y bloqueo de duplicados en el entorno real.
+
 ## Comandos Útiles
 
 ```bash
