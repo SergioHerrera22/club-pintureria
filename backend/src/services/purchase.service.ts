@@ -615,6 +615,7 @@ export class PurchaseService {
       currentAccountBenefitIds: purchase.currentAccountBenefitIds ?? [],
       currentAccountBenefitNames: purchase.currentAccountBenefitNames ?? [],
       currentAccountDiscount: Number(purchase.currentAccountDiscount ?? 0),
+      currentAccountPointsMultiplier: Number(purchase.currentAccountPointsMultiplier ?? 1),
       paymentTermDays: purchase.paymentTermDays ?? null,
       couponId: purchase.couponId,
       status: purchase.status,
