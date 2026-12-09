@@ -210,7 +210,7 @@ export class AccountStatementImportService {
       if (!record) throw new AppError(404, 'No se encontró la importación.');
       if (record.status !== 'VALIDADO') throw new AppError(409, 'Solo se puede confirmar una importación validada. Revisá los errores o advertencias primero.');
       if (record.isHistorical) throw new AppError(409, 'Este estado de cuenta es histórico. Se conserva para consulta y no puede reemplazar el estado vigente.');
-      if (!record.reportDate || !record.periodFrom || !record.periodTo || !record.movements.length) {
+      if (!record.reportDate || !record.periodFrom || !record.periodTo) {
         throw new AppError(409, 'La importación no tiene todos los datos obligatorios para confirmar.');
       }
       const validation = record.validation as Record<string, any> | null;
