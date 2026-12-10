@@ -146,7 +146,7 @@ export default function CurrentAccountsFinancial() {
     </div>
 
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-      <div className="flex items-start gap-2"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0" /><div>
+      <div className="flex items-start gap-2"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /><div>
         <strong>Cómo leer los saldos</strong>
         <p className="mt-1">El saldo se toma del último estado de cuenta confirmado: un importe positivo se muestra como saldo pendiente informado y uno negativo como saldo a favor. El sistema todavía no puede confirmar qué facturas siguen impagas, por lo que no calcula un saldo vencido real. Para eso hace falta recibir de Tiempo Gestión Integral los pagos y su imputación.</p>
       </div></div>
