@@ -15,6 +15,7 @@ router.get('/me', authenticate, authorize('CLIENTE'), currentAccountController.g
 
 // Listado con puntos de cliente y pintor (ADMIN, CAJERA, VENDEDOR)
 router.get('/', authenticate, authorize('CAJERA', 'ADMIN', 'VENDEDOR'), requireMenuPermission('cuentas-corrientes'), currentAccountController.listAccounts);
+router.get('/:id/dashboard', authenticate, authorize('ADMIN'), requireMenuPermission('cuentas-corrientes-dashboard'), currentAccountController.getAccountDashboard);
 
 // Alta de cuenta corriente con el pintor designado (cajera/vendedor/admin)
 const createValidation = z.object({
