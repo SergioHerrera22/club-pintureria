@@ -224,7 +224,7 @@ export default function ClientPrizes() {
             {accountPrizes.length > 0 && <section>
               <div className="mb-3"><h2 className="font-semibold text-amber-900">Premios especiales de tu cuenta corriente</h2><p className="text-xs text-gray-500">Exclusivos para vos como titular de la cuenta.</p></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {accountPrizes.map(prize => <PrizeCard key={prize.id} prize={prize} currentPoints={data?.currentPoints || 0} onClick={() => setSelected(prize)} />)}
+                {accountPrizes.map(prize => <PrizeCard key={prize.id} prize={prize} currentPoints={data?.currentPoints || 0} onClick={() => setSelected(prize)} canRedeem={data?.canRedeem !== false} />)}
               </div>
             </section>}
           </div>
