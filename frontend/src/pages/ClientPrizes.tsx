@@ -218,7 +218,7 @@ export default function ClientPrizes() {
             {generalPrizes.length > 0 && <section>
               <div className="mb-3"><h2 className="font-semibold text-gray-900">Premios para todos los clientes</h2><p className="text-xs text-gray-500">Estos premios también están disponibles para el pintor designado.</p></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {generalPrizes.map(prize => <PrizeCard key={prize.id} prize={prize} currentPoints={data?.currentPoints || 0} onClick={() => setSelected(prize)} />)}
+                {generalPrizes.map(prize => <PrizeCard key={prize.id} prize={prize} currentPoints={data?.currentPoints || 0} onClick={() => setSelected(prize)} canRedeem={data?.canRedeem !== false} />)}
               </div>
             </section>}
             {accountPrizes.length > 0 && <section>
@@ -328,7 +328,7 @@ export default function ClientPrizes() {
   );
 }
 
-function PrizeCard({ prize, currentPoints, onClick }: { prize: PrizeItem; currentPoints: number; onClick: () => void }) {
+function PrizeCard({ prize, currentPoints, onClick, canRedeem = true }: { prize: PrizeItem; currentPoints: number; onClick: () => void; canRedeem?: boolean }) {
   const progress = Math.min(100, (currentPoints / prize.pointsCost) * 100);
   return (
     <button
@@ -348,7 +348,7 @@ function PrizeCard({ prize, currentPoints, onClick }: { prize: PrizeItem; curren
           prize.canAfford ? 'bg-green-500 text-white' : 'bg-amber-500 text-white'
         )}>
           {prize.canAfford ? <CheckCircle2 className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-          {prize.canAfford ? 'Disponible' : `Faltan ${formatNumber(prize.pointsMissing)}`}
+          {!canRedeem ? 'Canje suspendido' : prize.canAfford ? 'Disponible' : `Faltan ${formatNumber(prize.pointsMissing)}`}
         </span>
       </div>
       <div className="p-3">
