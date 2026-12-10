@@ -162,6 +162,7 @@ router.get('/home', async (req, res, next) => {
         type: b.type,
         value: b.value,
         autoApply: b.autoApply,
+        isCurrentAccountOnly: b.isCurrentAccountOnly,
         endDate: b.endDate,
       })),
     });
