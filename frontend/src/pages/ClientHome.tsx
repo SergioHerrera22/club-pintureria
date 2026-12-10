@@ -306,10 +306,10 @@ export default function ClientHome() {
                   El último estado de cuenta registra {currentAccount.overdueReview.thresholdExceeded ? currentAccount.overdueReview.thresholdDocuments.length : currentAccount.overdueReview.documents.length} documento(s) con vencimiento pasado. {currentAccount.overdueReview.thresholdExceeded ? `Alcanzaron el plazo de ${currentAccount.overdueReview.thresholdDays} días configurado por Robles, por eso los canjes están suspendidos.` : 'La administración está revisando la situación de tu cuenta.'}
                 </p>
                 <div className="mt-3 space-y-2">
-                  {currentAccount.overdueReview.documents.slice(0, 5).map((document: any) => (
+                  {(currentAccount.overdueReview.thresholdExceeded ? currentAccount.overdueReview.thresholdDocuments : currentAccount.overdueReview.documents).slice(0, 5).map((document: any) => (
                     <div key={document.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-amber-200 bg-white/80 px-3 py-2 text-xs text-gray-700">
                       <span>{document.documentType || 'Documento'} {document.documentNumber || ''}</span>
-                      <span>Vencimiento: {document.dueDate ? formatDateTime(document.dueDate) : '—'}</span>
+                      <span>Vencimiento: {document.dueDate ? formatDateTime(document.dueDate) : '—'} · {document.daysOverdue} días</span>
                     </div>
                   ))}
                 </div>
