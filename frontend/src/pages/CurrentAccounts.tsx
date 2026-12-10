@@ -280,6 +280,7 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   const [clientDni, setClientDni] = useState('');
   const [clientSearch, setClientSearch] = useState('');
   const [clientMatches, setClientMatches] = useState<Array<{ id: string; firstName: string; lastName: string; dni: string }>>([]);
+  const [searchingClient, setSearchingClient] = useState(false);
   const [selectedClient, setSelectedClient] = useState<{ id: string; firstName: string; lastName: string; dni: string } | null>(null);
   const [painterDni, setPainterDni] = useState('');
   const [cuit, setCuit] = useState('');
@@ -292,9 +293,11 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   useEffect(() => {
     if (selectedClient || clientSearch.trim().length < 2) {
       setClientMatches([]);
+      setSearchingClient(false);
       return;
     }
     const timer = window.setTimeout(async () => {
+      setSearchingClient(true);
       try {
         const response = await api.get('/clients', { params: { search: clientSearch.trim(), page: 1, limit: 8 } });
         setClientMatches((response.data.clients || []).map((client: any) => ({
@@ -302,6 +305,8 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
         })));
       } catch {
         setClientMatches([]);
+      } finally {
+        setSearchingClient(false);
       }
     }, 250);
     return () => window.clearTimeout(timer);
@@ -381,7 +386,7 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
                     ))}
                   </div>
                 )}
-                {clientSearch.trim().length >= 2 && clientMatches.length === 0 && <p className="mt-1 text-xs text-gray-500">Buscando clientes… Si no aparece, verificá que esté registrado.</p>}
+                {clientSearch.trim().length >= 2 && clientMatches.length === 0 && <p className="mt-1 text-xs text-gray-500">{searchingClient ? 'Buscando clientes…' : 'No encontramos coincidencias. Probá con otro nombre o apellido.'}</p>}
               </>
             )}
           </div>
