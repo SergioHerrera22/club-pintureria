@@ -356,7 +356,7 @@ export default function ClientHome() {
         </div>
 
         {/* Promociones */}
-        {(promotions.length > 0 || challenges.length > 0 || coupons.length > 0) && (
+        {(promotions.length > 0 || challenges.length > 0 || coupons.length > 0 || recentPurchases.length > 0 || benefits.length > 0) && (
           <div className="space-y-6">
             {promotions.length > 0 && (
               <SectionHeader title="Promociones Activas" link="/app/promotions" icon={Sparkles} />
