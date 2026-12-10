@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft, RefreshCw, Loader2, Search, FileText, X, Wallet,
-  Award, ShoppingBag, Gift, CircleAlert,
+  Award, ShoppingBag, Gift, AlertCircle,
 } from 'lucide-react';
 import api from '../lib/api';
 import { formatNumber } from '../lib/utils';
