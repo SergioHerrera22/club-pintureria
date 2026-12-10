@@ -29,6 +29,7 @@ import systemConfigRoutes from './routes/systemConfig.routes';
 import campaignRoutes from './routes/campaign.routes';
 import currentAccountRoutes from './routes/currentAccount.routes';
 import accountStatementImportRoutes from './routes/accountStatementImport.routes';
+import announcementRoutes from './routes/announcement.routes';
 
 const app = express();
 
@@ -119,6 +120,7 @@ app.use('/api/system-config', systemConfigRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/current-accounts/statements', accountStatementImportRoutes);
 app.use('/api/current-accounts', currentAccountRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // Servir el frontend (SPA) DESPUÉS de las rutas API y ANTES del 404
 if (frontendDist) {
