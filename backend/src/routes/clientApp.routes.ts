@@ -515,7 +515,7 @@ router.post('/prizes/redeem', async (req, res, next) => {
 
     const currentAccount = await prisma.currentAccount.findUnique({
       where: { clientUserId: user.id },
-      select: { active: true, canRedeemProducts: true },
+      select: { active: true, alDia: true, canRedeemProducts: true },
     });
     if (currentAccount?.active && !currentAccount.alDia) {
       throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
