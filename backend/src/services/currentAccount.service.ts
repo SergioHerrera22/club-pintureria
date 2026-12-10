@@ -471,8 +471,41 @@ export class CurrentAccountService {
     return updated;
   }
 
-  static async adminUpdate(accountId: string, changes: RequestEditDTO) {
-    return this.applyChanges(accountId, changes);
+  static async adminUpdate(accountId: string, changes: RequestEditDTO, admin: UserBrief) {
+    const account = await this.getAccountOrThrow(accountId);
+    const updated = await this.applyChanges(accountId, changes);
+    const decisionFields = ['alDia', 'canRedeemProducts', 'discountsEnabled', 'termsEnabled', 'otherBenefitsEnabled'] as const;
+    const changedDecisions = decisionFields.filter(field => typeof changes[field] === 'boolean');
+    if (changedDecisions.length > 0) {
+      const labels: string[] = [];
+      if (typeof changes.alDia === 'boolean') labels.push('Estado: ' + (changes.alDia ? 'Al día' : 'No al día'));
+      if (typeof changes.canRedeemProducts === 'boolean') labels.push('Canjes: ' + (changes.canRedeemProducts ? 'habilitados' : 'deshabilitados'));
+      if (typeof changes.discountsEnabled === 'boolean') labels.push('Descuentos: ' + (changes.discountsEnabled ? 'habilitados' : 'deshabilitados'));
+      if (typeof changes.termsEnabled === 'boolean') labels.push('Plazos de pago: ' + (changes.termsEnabled ? 'habilitados' : 'deshabilitados'));
+      if (typeof changes.otherBenefitsEnabled === 'boolean') labels.push('Otros beneficios: ' + (changes.otherBenefitsEnabled ? 'habilitados' : 'deshabilitados'));
+      const reviewedAt = new Date();
+      try {
+        await prisma.notification.create({
+          data: {
+            userId: account.clientUserId,
+            type: 'CURRENT_ACCOUNT_BENEFITS_REVIEWED',
+            title: 'Se revisó tu cuenta corriente',
+            message: 'El administrador ' + admin.firstName + ' ' + admin.lastName + ' revisó tu cuenta el ' +
+              reviewedAt.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + '. ' + labels.join('. ') + '.',
+            metadata: {
+              accountId,
+              reviewedById: admin.id,
+              reviewedByName: admin.firstName + ' ' + admin.lastName,
+              reviewedAt: reviewedAt.toISOString(),
+              decisions: Object.fromEntries(changedDecisions.map(field => [field, changes[field]])),
+            },
+          },
+        });
+      } catch (error) {
+        console.error('No se pudo registrar la notificación de revisión de cuenta corriente:', error);
+      }
+    }
+    return updated;
   }
 
   /* ------------------------------------------------------------------ */
@@ -716,6 +749,40 @@ export class CurrentAccountService {
         canRedeemProducts: true,
       },
     });
-    return account ? { account } : null;
+    if (!account) return null;
+
+    // Solo se consulta el último estado de cuenta confirmado. Estos documentos
+    // son vencimientos detectados, no una confirmación de deuda impaga: el PDF
+    // no permite relacionar recibos con facturas.
+    const latestStatement = await prisma.accountStatementImport.findFirst({
+      where: { accountId: account.id, status: 'CONFIRMADO', reportDate: { not: null } },
+      orderBy: [{ reportDate: 'desc' }, { confirmedAt: 'desc' }],
+      select: {
+        reportDate: true,
+        movements: {
+          where: { dueDate: { lt: new Date() }, debit: { gt: 0 } },
+          orderBy: { dueDate: 'asc' },
+          select: { id: true, documentType: true, documentNumber: true, dueDate: true, debit: true, daysOverdue: true },
+        },
+      },
+    });
+    const overdueDocuments = (latestStatement?.movements ?? []).map(movement => ({
+      id: movement.id,
+      documentType: movement.documentType,
+      documentNumber: movement.documentNumber,
+      dueDate: movement.dueDate,
+      amount: Number(movement.debit),
+      daysOverdue: movement.daysOverdue,
+    }));
+
+    return {
+      account,
+      overdueReview: {
+        needed: overdueDocuments.length > 0,
+        reportDate: latestStatement?.reportDate ?? null,
+        documents: overdueDocuments,
+        disclaimer: 'El estado de cuenta informa vencimientos anteriores; esto no confirma que sigan impagos porque los recibos no se imputan automáticamente a cada factura.',
+      },
+    };
   }
 }
