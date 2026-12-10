@@ -118,48 +118,88 @@ export class CurrentAccountService {
     return { id: found.id, firstName: found.firstName, lastName: found.lastName, dni: found.dni, branchId: found.branchId };
   }
 
-  static async getOverdueReview(accountId: string) {
+  static async getOverdueReviews(accountIds: string[]) {
     const thresholdDays = await SystemConfigService.getCurrentAccountOverdueDays();
-    const latest = await prisma.accountStatementImport.findFirst({
-      where: { accountId, status: 'CONFIRMADO', isHistorical: false, reportDate: { not: null } },
-      orderBy: [{ reportDate: 'desc' }, { confirmedAt: 'desc' }],
+    const uniqueIds = [...new Set(accountIds)];
+    const reviews = new Map<string, {
+      needed: boolean;
+      thresholdDays: number;
+      thresholdExceeded: boolean;
+      reportDate: Date | null;
+      documents: Array<{ id: string; documentType: string; documentNumber: string | null; dueDate: Date; amount: number; daysOverdue: number }>;
+      thresholdDocuments: Array<{ id: string; documentType: string; documentNumber: string | null; dueDate: Date; amount: number; daysOverdue: number }>;
+      positiveBalance: boolean;
+      disclaimer: string;
+    }>();
+    if (uniqueIds.length === 0) return reviews;
+
+    const statements = await prisma.accountStatementImport.findMany({
+      where: { accountId: { in: uniqueIds }, status: 'CONFIRMADO', isHistorical: false, reportDate: { not: null } },
+      orderBy: [{ accountId: 'asc' }, { reportDate: 'desc' }, { confirmedAt: 'desc' }],
       select: {
+        id: true,
+        accountId: true,
         reportDate: true,
         snapshot: { select: { closingBalance: true } },
-        movements: {
-          where: { dueDate: { not: null }, debit: { gt: 0 } },
-          orderBy: { dueDate: 'asc' },
-          select: { id: true, documentType: true, documentNumber: true, dueDate: true, debit: true },
-        },
       },
     });
+    const latestByAccount = new Map<string, (typeof statements)[number]>();
+    for (const statement of statements) {
+      if (!latestByAccount.has(statement.accountId)) latestByAccount.set(statement.accountId, statement);
+    }
+
+    const latestStatements = [...latestByAccount.values()];
+    const latestImportIds = latestStatements.map(statement => statement.id);
+    const movements = latestImportIds.length > 0
+      ? await prisma.accountStatementMovement.findMany({
+          where: { importId: { in: latestImportIds }, dueDate: { not: null }, debit: { gt: 0 } },
+          orderBy: { dueDate: 'asc' },
+          select: { id: true, importId: true, documentType: true, documentNumber: true, dueDate: true, debit: true },
+        })
+      : [];
+    const movementsByImport = new Map<string, typeof movements>();
+    for (const movement of movements) {
+      const list = movementsByImport.get(movement.importId) ?? [];
+      list.push(movement);
+      movementsByImport.set(movement.importId, list);
+    }
+
     const today = new Date();
     const startTodayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-    const documents = (latest?.movements ?? []).map(movement => {
-      const due = movement.dueDate!;
-      const dueDayUtc = Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate());
-      const daysOverdue = Math.max(0, Math.floor((startTodayUtc - dueDayUtc) / 86400000));
-      return {
-        id: movement.id,
-        documentType: movement.documentType,
-        documentNumber: movement.documentNumber,
-        dueDate: due,
-        amount: Number(movement.debit),
-        daysOverdue,
-      };
-    }).filter(document => document.daysOverdue > 0);
-    const thresholdDocuments = documents.filter(document => document.daysOverdue >= thresholdDays);
-    const hasPositiveBalance = Number(latest?.snapshot?.closingBalance ?? 0) > 0;
-    return {
-      needed: documents.length > 0,
-      thresholdDays,
-      thresholdExceeded: thresholdDays > 0 && hasPositiveBalance && thresholdDocuments.length > 0,
-      reportDate: latest?.reportDate ?? null,
-      documents,
-      thresholdDocuments,
-      positiveBalance: hasPositiveBalance,
-      disclaimer: 'Los vencimientos se detectan en el último estado de cuenta confirmado. El saldo final deudor se usa como condición adicional; los recibos no se imputan automáticamente a cada factura.',
-    };
+    for (const accountId of uniqueIds) {
+      const latest = latestByAccount.get(accountId);
+      const documents = (latest ? movementsByImport.get(latest.id) ?? [] : []).map(movement => {
+        const due = movement.dueDate!;
+        const dueDayUtc = Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate());
+        const daysOverdue = Math.max(0, Math.floor((startTodayUtc - dueDayUtc) / 86400000));
+        return {
+          id: movement.id,
+          documentType: movement.documentType,
+          documentNumber: movement.documentNumber,
+          dueDate: due,
+          amount: Number(movement.debit),
+          daysOverdue,
+        };
+      }).filter(document => document.daysOverdue > 0);
+      const thresholdDocuments = documents.filter(document => document.daysOverdue >= thresholdDays);
+      const positiveBalance = Number(latest?.snapshot?.closingBalance ?? 0) > 0;
+      reviews.set(accountId, {
+        needed: documents.length > 0,
+        thresholdDays,
+        thresholdExceeded: thresholdDays > 0 && positiveBalance && thresholdDocuments.length > 0,
+        reportDate: latest?.reportDate ?? null,
+        documents,
+        thresholdDocuments,
+        positiveBalance,
+        disclaimer: 'Los vencimientos se detectan en el último estado de cuenta confirmado. El saldo final deudor se usa como condición adicional; los recibos no se imputan automáticamente a cada factura.',
+      });
+    }
+    return reviews;
+  }
+
+  static async getOverdueReview(accountId: string) {
+    const reviews = await this.getOverdueReviews([accountId]);
+    return reviews.get(accountId)!;
   }
 
   private static async getAccountOrThrow(accountId: string) {
@@ -228,11 +268,12 @@ export class CurrentAccountService {
         })
       : [];
     const totalsMap = new Map(painterTotals.map(t => [t.painterId, t._sum.painterPoints ?? 0]));
+    const overdueReviews = await this.getOverdueReviews(accounts.map(account => account.id));
 
     return {
       accounts: await Promise.all(accounts.map(async a => ({
         id: a.id,
-        overdueReview: await this.getOverdueReview(a.id),
+        overdueReview: overdueReviews.get(a.id)!,
         active: a.active,
         alDia: a.alDia,
         discountsEnabled: a.discountsEnabled,
