@@ -9,6 +9,7 @@ import { formatNumber } from '../lib/utils';
 
 type Account = {
   id: string;
+  overdueReview?: { thresholdDays: number; thresholdExceeded: boolean; thresholdDocuments: Array<{ id: string; daysOverdue: number }> };
   active: boolean;
   alDia: boolean;
   discountsEnabled: boolean;
@@ -37,6 +38,7 @@ type Statement = {
   snapshot: { closingBalance: string; openingBalance: string; totalDebits: string; totalCredits: string; difference: string; movementCount: number };
 };
 type Dashboard = {
+  overdueReview?: { thresholdDays: number; thresholdExceeded: boolean; thresholdDocuments: Array<{ id: string; documentType: string; documentNumber: string | null; dueDate: string; daysOverdue: number }> };
   account: {
     id: string; active: boolean; alDia: boolean; razonSocial: string; cuit: string | null;
     discountsEnabled: boolean; termsEnabled: boolean; otherBenefitsEnabled: boolean; canRedeemProducts: boolean;
@@ -173,6 +175,7 @@ export default function CurrentAccountsFinancial() {
                 <div><h3 className="font-semibold text-gray-900">{account.razonSocial || account.client.name}</h3><p className="text-sm text-gray-600">{account.client.name} · DNI {account.client.dni}</p><p className="text-xs text-gray-400">{account.client.branch?.name || 'Sucursal no informada'}{account.cuit ? ` · CUIT ${account.cuit}` : ''}</p></div>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${account.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{account.active ? 'Activa' : 'Inactiva'}</span>
               </div>
+              {account.overdueReview?.thresholdExceeded && <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800"><AlertCircle className="h-4 w-4 shrink-0" />Facturas vencidas · Canjes suspendidos ({account.overdueReview.thresholdDocuments.length} con más de {account.overdueReview.thresholdDays} días)</div>}
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg bg-primary-50 p-3"><p className="text-xs text-primary-700">Puntos disponibles</p><p className="text-xl font-bold text-primary-900">{formatNumber(account.client.currentPoints)}</p><p className="text-xs text-primary-700">{formatNumber(account.client.totalPointsEarned)} ganados · {formatNumber(account.client.totalPointsRedeemed)} canjeados</p></div>
                 <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo pendiente</p><p className="text-lg font-bold text-gray-900">{balance === null ? 'Sin estado' : money(balance)}</p><p className="text-xs text-gray-500">{balance === null ? 'Falta importar un estado' : balanceLabel(balance)}</p></div>
@@ -204,6 +207,15 @@ export default function CurrentAccountsFinancial() {
               <Metric icon={<ShoppingBag className="h-4 w-4" />} label="Compras registradas" value={String(selected.purchases.length)} helper="Ventas cargadas por caja (hasta 100 recientes)" />
             </div>
 
+            {selected.overdueReview?.thresholdExceeded && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+                <div className="flex items-center gap-2 font-semibold"><AlertCircle className="h-5 w-5" /> Facturas vencidas · Canjes suspendidos</div>
+                <p className="mt-1">Se detectaron {selected.overdueReview.thresholdDocuments.length} documento(s) con más de {selected.overdueReview.thresholdDays} días de vencimiento y saldo final deudor.</p>
+                <div className="mt-2 space-y-1 text-xs">
+                  {selected.overdueReview.thresholdDocuments.slice(0, 5).map(document => <p key={document.id}>{document.documentType} {document.documentNumber || ''} · {document.daysOverdue} días de atraso</p>)}
+                </div>
+              </div>
+            )}
             <div className="grid gap-4 lg:grid-cols-2">
               <section className="rounded-xl border bg-white p-4">
                 <h3 className="font-semibold text-gray-900">Titular de la cuenta</h3>
