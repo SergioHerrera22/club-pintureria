@@ -62,7 +62,7 @@ const date = (value: string | null | undefined) => {
   const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : new Date(value).toLocaleDateString('es-AR');
 };
-const balanceLabel = (value: number) => value < 0 ? 'Saldo a favor' : value > 0 ? 'Saldo pendiente informado' : 'Sin saldo informado';
+const balanceLabel = (value: number) => value < 0 ? 'Saldo a favor' : value > 0 ? 'Saldo pendiente' : 'Sin saldo informado';
 
 export default function CurrentAccountsFinancial() {
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -128,7 +128,7 @@ export default function CurrentAccountsFinancial() {
       <div>
         <Link to="/current-accounts" className="inline-flex items-center gap-2 text-sm text-primary-700 hover:underline"><ArrowLeft className="h-4 w-4" /> Volver a Cuentas Corrientes</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Resumen de cuentas corrientes</h1>
-        <p className="text-sm text-gray-500">Compras, puntos, canjes y saldos informados en un mismo lugar.</p>
+        <p className="text-sm text-gray-500">Compras registradas, puntos ganados, premios canjeados y estado de cada cuenta.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Link to="/current-accounts/statements" className="btn-secondary inline-flex items-center gap-2"><FileText className="h-4 w-4" /> Estados de cuenta</Link>
@@ -140,15 +140,15 @@ export default function CurrentAccountsFinancial() {
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas activas</p><p className="mt-1 text-2xl font-bold">{activeAccounts}</p><p className="text-xs text-gray-500">De {accounts.length} cuentas registradas</p></div>
-      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo informado total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado confirmado</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo de cuenta total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado confirmado</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos ganados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPoints)}</p><p className="text-xs text-gray-500">Acumulados en sus perfiles</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Historial de canjes</p></div>
     </div>
 
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
       <div className="flex items-start gap-2"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /><div>
-        <strong>Cómo leer los saldos</strong>
-        <p className="mt-1">El saldo se toma del último estado de cuenta confirmado: un importe positivo se muestra como saldo pendiente informado y uno negativo como saldo a favor. El sistema todavía no puede confirmar qué facturas siguen impagas, por lo que no calcula un saldo vencido real. Para calcularlo necesitamos saber qué facturas ya se pagaron y cuáles siguen pendientes.</p>
+        <strong>Sobre los saldos</strong>
+        <p className="mt-1">El importe positivo indica saldo pendiente y el negativo indica saldo a favor. El estado “Al día” se administra por separado y confirma si la cuenta está habilitada para canjear premios.</p>
       </div></div>
     </div>
 
@@ -169,14 +169,14 @@ export default function CurrentAccountsFinancial() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg bg-primary-50 p-3"><p className="text-xs text-primary-700">Puntos disponibles</p><p className="text-xl font-bold text-primary-900">{formatNumber(account.client.currentPoints)}</p><p className="text-xs text-primary-700">{formatNumber(account.client.totalPointsEarned)} ganados · {formatNumber(account.client.totalPointsRedeemed)} canjeados</p></div>
-                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo informado</p><p className="text-lg font-bold text-gray-900">{balance === null ? 'Sin estado' : money(balance)}</p><p className="text-xs text-gray-500">{balance === null ? 'Falta importar un estado' : balanceLabel(balance)}</p></div>
+                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo de cuenta</p><p className="text-lg font-bold text-gray-900">{balance === null ? 'Sin estado' : money(balance)}</p><p className="text-xs text-gray-500">{balance === null ? 'Falta importar un estado' : balanceLabel(balance)}</p></div>
               </div>
               {account.painter && <div className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"><div><p className="font-medium text-gray-800">Pintor designado: {account.painter.name}</p><p className="text-xs text-gray-500">DNI {account.painter.dni}</p></div><div className="text-right"><p className="font-semibold">{formatNumber(account.painter.currentPoints)} pts</p><p className="text-xs text-gray-500">Saldo del pintor</p></div></div>}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
-                <span>Estado de pago: {account.alDia ? 'Marcada al día' : 'Pendiente de revisión'}</span>
-                <span>{statement ? `Estado actualizado ${date(statement.reportDate)}` : 'Sin estado de cuenta confirmado'}</span>
+                <span>Estado de pago: {account.alDia ? 'Al día' : 'No está al día'}</span>
+                <span>{statement ? `Última actualización ${date(statement.reportDate)}` : 'Sin estado de cuenta confirmado'}</span>
               </div>
-              <button onClick={() => void openDashboard(account.id)} disabled={detailLoading} className="btn-primary inline-flex w-full items-center justify-center gap-2">{detailLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />} Ver dashboard de la cuenta</button>
+              <button onClick={() => void openDashboard(account.id)} disabled={detailLoading} className="btn-primary inline-flex w-full items-center justify-center gap-2">{detailLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />} Ver resumen completo</button>
             </article>;
           })}
         </div>
@@ -192,7 +192,7 @@ export default function CurrentAccountsFinancial() {
           </header>
           <div className="space-y-5 p-4 sm:p-6">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Metric icon={<Wallet className="h-4 w-4" />} label="Saldo informado" value={selected.statement?.snapshot ? money(selected.statement.snapshot.closingBalance) : 'Sin estado'} helper={selected.statement?.snapshot ? balanceLabel(Number(selected.statement.snapshot.closingBalance)) : 'No hay estado confirmado'} />
+              <Metric icon={<Wallet className="h-4 w-4" />} label="Saldo de cuenta" value={selected.statement?.snapshot ? money(selected.statement.snapshot.closingBalance) : 'Sin estado'} helper={selected.statement?.snapshot ? balanceLabel(Number(selected.statement.snapshot.closingBalance)) : 'No hay estado confirmado'} />
               <Metric icon={<Award className="h-4 w-4" />} label="Puntos disponibles" value={formatNumber(selected.account.client.currentPoints)} helper={`${formatNumber(selected.account.client.totalPointsEarned)} ganados`} />
               <Metric icon={<Gift className="h-4 w-4" />} label="Puntos canjeados" value={formatNumber(selected.account.client.totalPointsRedeemed)} helper={`${selected.redemptions.length} canjes registrados en el historial`} />
               <Metric icon={<ShoppingBag className="h-4 w-4" />} label="Compras registradas" value={String(selected.purchases.length)} helper="Ventas cargadas por caja (hasta 100 recientes)" />
@@ -246,7 +246,7 @@ export default function CurrentAccountsFinancial() {
             </section>
 
             <section className="overflow-hidden rounded-xl border bg-white">
-              <div className="border-b p-4"><h3 className="font-semibold">Saldo y movimientos del estado de cuenta</h3><p className="text-xs text-gray-500">{selected.statement ? `Último estado confirmado: ${date(selected.statement.reportDate)} · ${selected.statement.originalName}` : 'No hay un estado de cuenta confirmado.'}</p></div>
+              <div className="border-b p-4"><h3 className="font-semibold">Movimientos de la cuenta</h3><p className="text-xs text-gray-500">{selected.statement ? `Último estado confirmado: ${date(selected.statement.reportDate)} · ${selected.statement.originalName}` : 'No hay un estado de cuenta confirmado.'}</p></div>
               {!selected.statement ? <p className="p-6 text-sm text-gray-500">Importá y confirmá un estado de cuenta para ver los movimientos financieros.</p> : <>
                 {selected.statement.snapshot && <div className="grid gap-2 border-b p-4 sm:grid-cols-4">
                   <SmallMetric label="Saldo inicial" value={money(selected.statement.snapshot.openingBalance)} />
@@ -256,7 +256,7 @@ export default function CurrentAccountsFinancial() {
                 </div>}
                 {selected.statement.movements.length === 0 ? <p className="p-4 text-sm text-gray-500">El estado no contiene movimientos detallados.</p> : <div className="max-h-80 overflow-auto"><table className="min-w-full text-xs"><thead className="sticky top-0 bg-gray-50 text-left text-gray-500"><tr>{['Fecha','Documento','Vencimiento','Compra o cargo','Pago o nota a favor','Saldo'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead><tbody className="divide-y">{selected.statement.movements.map(movement => <tr key={movement.id}><td className="p-3">{date(movement.movementDate)}</td><td className="p-3">{movement.documentType} {movement.documentNumber || ''}</td><td className="p-3">{date(movement.dueDate)}</td><td className="p-3">{money(movement.debit)}</td><td className="p-3">{money(movement.credit)}</td><td className="p-3 font-medium">{money(movement.balance)}</td></tr>)}</tbody></table></div>}
               </>}
-              <p className="border-t bg-amber-50 p-3 text-xs text-amber-800">El saldo vencido real no se calcula con este PDF: necesitamos saber qué facturas ya fueron pagadas y cuáles siguen pendientes.</p>
+              <p className="border-t bg-amber-50 p-3 text-xs text-amber-800">El estado de pago (al día o pendiente) se actualiza desde la edición de la cuenta. El saldo del resumen corresponde al último estado de cuenta cargado.</p>
             </section>
           </div>
         </section>
