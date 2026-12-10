@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma';
 import { PointsService } from '../services/points.service';
 import { emailService } from '../services/email.service';
 import { SystemConfigService } from '../services/systemConfig.service';
+import { CurrentAccountService } from '../services/currentAccount.service';
 import { AppError } from '../middleware/errorHandler';
 import { AuthRequest, resolveBranchScope, NO_BRANCH } from '../middleware/auth';
 import { Prisma, PrizeStatus, UserRole } from '@prisma/client';
@@ -145,7 +146,11 @@ export const redeemPrize = async (req: AuthRequest, res: Response, next: NextFun
     if (!user) throw new AppError(404, 'Cliente no encontrado');
     if (!user.clientProfile) throw new AppError(400, 'Perfil de cliente no encontrado');
     
-    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, alDia: true, canRedeemProducts: true } });
+    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { id: true, active: true, alDia: true, canRedeemProducts: true } });
+    const overdueReview = currentAccount?.active ? await CurrentAccountService.getOverdueReview(currentAccount.id) : null;
+    if (currentAccount?.active && overdueReview?.thresholdExceeded) {
+      throw new AppError(403, 'El canje está suspendido porque hay facturas con más de ' + overdueReview.thresholdDays + ' días de vencimiento. Contactá a administración.');
+    }
     if (currentAccount?.active && !currentAccount.alDia) {
       throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
     }
@@ -284,8 +289,9 @@ export const getAvailablePrizes = async (req: Request, res: Response, next: Next
     
     if (!user) throw new AppError(404, 'Cliente no encontrado');
     
-    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, alDia: true, canRedeemProducts: true } });
-    const canRedeem = !(currentAccount?.active && (!currentAccount.alDia || !currentAccount.canRedeemProducts));
+    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { id: true, active: true, alDia: true, canRedeemProducts: true } });
+    const overdueReview = currentAccount?.active ? await CurrentAccountService.getOverdueReview(currentAccount.id) : null;
+    const canRedeem = !(currentAccount?.active && (!currentAccount.alDia || !currentAccount.canRedeemProducts || overdueReview?.thresholdExceeded));
     const now = new Date();
     const prizes = await prisma.prize.findMany({
       where: {
@@ -317,7 +323,7 @@ export const getAvailablePrizes = async (req: Request, res: Response, next: Next
       })),
       currentPoints,
       canRedeem,
-      redemptionMessage: canRedeem ? null : !currentAccount?.alDia ? 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.' : 'El canje de premios está deshabilitado para esta cuenta corriente. Consultá en sucursal.',
+      redemptionMessage: canRedeem ? null : overdueReview?.thresholdExceeded ? 'Hay facturas con más de ' + overdueReview.thresholdDays + ' días de vencimiento. Consultá con administración.' : !currentAccount?.alDia ? 'Para canjear premios, la cuenta corriente debe estar al día. Consultá con administración.' : 'El canje de premios está deshabilitado para esta cuenta corriente. Consultá en sucursal.',
     });
   } catch (error) {
     next(error);
