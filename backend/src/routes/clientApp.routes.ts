@@ -41,7 +41,7 @@ router.get('/home', async (req, res, next) => {
     // Todas las consultas son lecturas independientes: se ejecutan en
     // paralelo para evitar sumar la latencia de red de la base de datos
     // en cada paso (con DB remota esto era la principal causa de lentitud).
-    const [promotions, challenges, coupons, recentPurchases, expiringCoupons, benefits] = await Promise.all([
+    const [promotions, challenges, coupons, recentPurchases, expiringCoupons, benefits, recentRedemptions] = await Promise.all([
       // Promociones vigentes (se muestran todas en el carrusel del inicio)
       prisma.promotion.findMany({
         where: {
@@ -86,7 +86,15 @@ router.get('/home', async (req, res, next) => {
       }),
 
       // Beneficios disponibles
-      BenefitService.getActiveBenefits(!!currentAccountForBenefits?.active),
+      BenefitService.getActiveBenefits(!!currentAccountForBenefits?.active, user.id),
+
+      // Últimos canjes realizados dentro del Club
+      prisma.redemption.findMany({
+        where: { userId: user.id },
+        include: { prize: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
     ]);
 
     res.json({
@@ -153,6 +161,13 @@ router.get('/home', async (req, res, next) => {
         total: p.total,
         pointsEarned: p.pointsEarned,
         createdAt: p.createdAt,
+      })),
+      redemptions: recentRedemptions.map(r => ({
+        id: r.id,
+        prizeName: r.prize.name,
+        pointsSpent: r.pointsSpent,
+        status: r.status,
+        createdAt: r.createdAt,
       })),
       benefits: benefits.map(b => ({
         id: b.id,
