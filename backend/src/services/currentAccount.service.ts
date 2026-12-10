@@ -710,6 +710,9 @@ export class CurrentAccountService {
         cuit: true,
         active: true,
         alDia: true,
+        discountsEnabled: true,
+        termsEnabled: true,
+        otherBenefitsEnabled: true,
         canRedeemProducts: true,
       },
     });
