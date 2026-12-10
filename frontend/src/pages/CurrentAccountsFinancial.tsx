@@ -156,7 +156,7 @@ export default function CurrentAccountsFinancial() {
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
       <div className="flex items-start gap-2"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /><div>
         <strong>Sobre los saldos</strong>
-        <p className="mt-1">El importe positivo indica saldo pendiente y el negativo indica saldo a favor. El estado “Al día” se administra por separado y confirma si la cuenta está habilitada para canjear premios.</p>
+        <p className="mt-1">El importe positivo indica saldo pendiente y el negativo indica saldo a favor. El estado “Al día” se administra por separado. El bloqueo automático por vencimientos requiere saldo final deudor y documentos vencidos por el plazo configurado; el PDF no permite imputar recibos a cada factura.</p>
       </div></div>
     </div>
 
