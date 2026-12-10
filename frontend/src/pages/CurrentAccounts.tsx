@@ -742,7 +742,7 @@ export default function CurrentAccounts() {
                   {a.overdueReview?.thresholdExceeded && (
                     <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
                       <XCircle className="h-4 w-4 shrink-0" />
-                      Facturas vencidas · Canjes suspendidos ({a.overdueReview.thresholdDocuments.length} · más de {a.overdueReview.thresholdDays} días)
+                      Facturas vencidas · Canjes suspendidos ({a.overdueReview.thresholdDocuments.length} · {a.overdueReview.thresholdDays} días o más)
                     </div>
                   )}
                   <div className="flex flex-wrap gap-1.5 text-xs">
