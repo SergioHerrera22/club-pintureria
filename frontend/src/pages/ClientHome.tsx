@@ -289,6 +289,15 @@ export default function ClientHome() {
                 ? 'Tenés habilitado el canje de premios con tus puntos.'
                 : 'En este momento no tenés habilitado el canje de premios.'}
             </p>
+            <div className="mt-4 border-t border-gray-100 pt-3">
+              <h3 className="text-sm font-semibold text-gray-800">Beneficios de tu cuenta</h3>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {currentAccount.account.discountsEnabled && <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">Descuentos habilitados</span>}
+                {currentAccount.account.termsEnabled && <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">Plazos de pago habilitados</span>}
+                {currentAccount.account.otherBenefitsEnabled && <span className="rounded-full bg-purple-50 px-3 py-1.5 text-xs font-medium text-purple-700">Otros beneficios habilitados</span>}
+                {!currentAccount.account.discountsEnabled && !currentAccount.account.termsEnabled && !currentAccount.account.otherBenefitsEnabled && <p className="text-xs text-gray-500">Por el momento no tenés beneficios adicionales habilitados.</p>}
+              </div>
+            </div>
           </section>
         )}
 
