@@ -705,7 +705,7 @@ export class CurrentAccountService {
     const account = await prisma.currentAccount.findUnique({
       where: { clientUserId: userId },
       select: {
-        id: true, razonSocial: true, cuit: true, active: true,
+        id: true, razonSocial: true, cuit: true, active: true, alDia: true,
         discountsEnabled: true, termsEnabled: true, otherBenefitsEnabled: true, canRedeemProducts: true,
         statementImports: {
           where: { status: 'CONFIRMADO' },
@@ -726,7 +726,7 @@ export class CurrentAccountService {
     const statement = account.statementImports[0] ?? null;
     return {
       account: {
-        id: account.id, razonSocial: account.razonSocial, cuit: account.cuit, active: account.active,
+        id: account.id, razonSocial: account.razonSocial, cuit: account.cuit, active: account.active, alDia: account.alDia,
         discountsEnabled: account.discountsEnabled, termsEnabled: account.termsEnabled,
         otherBenefitsEnabled: account.otherBenefitsEnabled, canRedeemProducts: account.canRedeemProducts,
       },
