@@ -5,6 +5,7 @@ import api from '../lib/api';
 import { DashboardStats } from '../types';
 import { cn, formatCurrency, formatNumber, formatDate } from '../lib/utils';
 import { useToast } from '../components/Toast';
+import AnnouncementsPanel from '../components/AnnouncementsPanel';
 import { Users, ShoppingCart, Award, TrendingUp, Plus, Receipt, Target, UserPlus } from 'lucide-react';
 
 import { ResponsiveContainer, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Bar, PieChart, Pie, Cell, Legend } from 'recharts';
@@ -429,6 +430,8 @@ export default function Dashboard() {
 </div>
       </div>
       
+      <AnnouncementsPanel manage={isAdmin} />
+
       {/* Vistas de Reportes Condicionales */}
       {reportType === 'sucursal' && (
         <div style={{ marginBottom: '24px' }}>
