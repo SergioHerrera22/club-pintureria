@@ -26,6 +26,7 @@ const valueSchemas: Record<string, z.ZodTypeAny> = {
   support_email: z.object({ email: z.string().email() }),
   support_phone: z.object({ phone: z.string().min(1) }),
   whatsapp_templates: whatsappTemplatesSchema,
+  current_account_overdue_days: z.object({ days: z.union([z.literal(30), z.literal(60)]) }),
 };
 
 export const getSystemConfigs = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
