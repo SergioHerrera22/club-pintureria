@@ -301,6 +301,31 @@ export default function ClientHome() {
           </section>
         )}
 
+        {currentAccount?.account?.active && currentAccount?.overdueReview?.needed && (
+          <section className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <div className="min-w-0">
+                <h3 className="font-semibold text-amber-900">Hay facturas con vencimientos para revisar</h3>
+                <p className="mt-1 text-sm text-amber-900">
+                  El último estado de cuenta registra {currentAccount.overdueReview.documents.length} documento(s) con fecha de vencimiento pasada. La administración está a cargo de revisar la situación de tu cuenta.
+                </p>
+                <div className="mt-3 space-y-2">
+                  {currentAccount.overdueReview.documents.slice(0, 5).map((document: any) => (
+                    <div key={document.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-amber-200 bg-white/80 px-3 py-2 text-xs text-gray-700">
+                      <span>{document.documentType || 'Documento'} {document.documentNumber || ''}</span>
+                      <span>Vencimiento: {document.dueDate ? formatDateTime(document.dueDate) : '—'}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs text-amber-800">
+                  Este aviso informa vencimientos del resumen confirmado; no significa necesariamente que sigan impagos. Si ya abonaste, contactá a Robles para verificar la imputación del pago.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Próximo objetivo de canje */}
         {nextGoal && (
           <button
