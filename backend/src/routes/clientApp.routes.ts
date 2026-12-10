@@ -41,7 +41,7 @@ router.get('/home', async (req, res, next) => {
     // Todas las consultas son lecturas independientes: se ejecutan en
     // paralelo para evitar sumar la latencia de red de la base de datos
     // en cada paso (con DB remota esto era la principal causa de lentitud).
-    const [promotions, challenges, coupons, recentPurchases, expiringCoupons, benefits] = await Promise.all([
+    const [promotions, challenges, coupons, recentPurchases, expiringCoupons, benefits, recentRedemptions] = await Promise.all([
       // Promociones vigentes (se muestran todas en el carrusel del inicio)
       prisma.promotion.findMany({
         where: {
@@ -86,7 +86,15 @@ router.get('/home', async (req, res, next) => {
       }),
 
       // Beneficios disponibles
-      BenefitService.getActiveBenefits(!!currentAccountForBenefits?.active),
+      BenefitService.getActiveBenefits(!!currentAccountForBenefits?.active, user.id),
+
+      // Últimos canjes realizados dentro del Club
+      prisma.redemption.findMany({
+        where: { userId: user.id },
+        include: { prize: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
     ]);
 
     res.json({
@@ -153,6 +161,13 @@ router.get('/home', async (req, res, next) => {
         total: p.total,
         pointsEarned: p.pointsEarned,
         createdAt: p.createdAt,
+      })),
+      redemptions: recentRedemptions.map(r => ({
+        id: r.id,
+        prizeName: r.prize.name,
+        pointsSpent: r.pointsSpent,
+        status: r.status,
+        createdAt: r.createdAt,
       })),
       benefits: benefits.map(b => ({
         id: b.id,
@@ -453,9 +468,9 @@ router.get('/prizes', async (req, res, next) => {
     const currentPoints = client.clientProfile.currentPoints;
     const currentAccount = await prisma.currentAccount.findUnique({
       where: { clientUserId: user.id },
-      select: { active: true, canRedeemProducts: true },
+      select: { active: true, alDia: true, canRedeemProducts: true },
     });
-    const canRedeem = !(currentAccount?.active && !currentAccount.canRedeemProducts);
+    const canRedeem = !(currentAccount?.active && (!currentAccount.alDia || !currentAccount.canRedeemProducts));
 
     const now = new Date();
     const prizes = await prisma.prize.findMany({
@@ -475,7 +490,7 @@ router.get('/prizes', async (req, res, next) => {
     res.json({
       currentPoints,
       canRedeem,
-      redemptionMessage: canRedeem ? null : 'El canje de premios está suspendido para esta cuenta corriente. Consultá con administración.',
+      redemptionMessage: canRedeem ? null : !currentAccount?.alDia ? 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.' : 'El canje de premios está deshabilitado para esta cuenta corriente. Consultá en sucursal.',
       prizes: prizes.map(p => ({
         id: p.id,
         code: p.code,
@@ -515,8 +530,11 @@ router.post('/prizes/redeem', async (req, res, next) => {
 
     const currentAccount = await prisma.currentAccount.findUnique({
       where: { clientUserId: user.id },
-      select: { active: true, canRedeemProducts: true },
+      select: { active: true, alDia: true, canRedeemProducts: true },
     });
+    if (currentAccount?.active && !currentAccount.alDia) {
+      throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
+    }
     if (currentAccount?.active && !currentAccount.canRedeemProducts) {
       throw new AppError(403, 'El canje de premios está suspendido para esta cuenta corriente. Consultá con administración.');
     }

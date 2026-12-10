@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import { cn, formatNumber, formatCurrency, formatDateTime } from '../lib/utils';
-import { 
+import {
   Award, Zap, Sparkles, Gift, TrendingUp,
   Ticket, CreditCard, Trophy, AlertTriangle, ChevronRight, Target,
   Shield, Crown, Crown as CrownIcon, Heart
@@ -82,6 +82,13 @@ interface HomeData {
     receiptNumber: string;
     total: number;
     pointsEarned: number;
+    createdAt: string;
+  }>;
+  redemptions: Array<{
+    id: string;
+    prizeName: string;
+    pointsSpent: number;
+    status: string;
     createdAt: string;
   }>;
   benefits: Array<{
@@ -234,7 +241,7 @@ export default function ClientHome() {
 
   if (!data) return null;
 
-  const { client, profile, stats, promotions, challenges, coupons, expiringCoupons, recentPurchases, benefits } = data;
+  const { client, profile, stats, promotions, challenges, coupons, expiringCoupons, recentPurchases, redemptions, benefits } = data;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
@@ -265,49 +272,23 @@ export default function ClientHome() {
           </div>
         </div>
 
-        {currentAccount?.account && (
+        {currentAccount?.account?.active && (
           <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Mi cuenta corriente</p>
-                <h2 className="mt-1 text-lg font-semibold text-gray-900">{currentAccount.account.razonSocial}</h2>
-                <p className="text-xs text-gray-500">CUIT {currentAccount.account.cuit || 'No informado'}</p>
+                <h2 className="mt-1 text-lg font-semibold text-gray-900">{currentAccount.account.razonSocial || client.firstName + ' ' + client.lastName}</h2>
+                {currentAccount.account.cuit && <p className="text-xs text-gray-500">CUIT {currentAccount.account.cuit}</p>}
               </div>
-              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', currentAccount.account.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600')}>
-                {currentAccount.account.active ? 'Activa' : 'Inactiva'}
-              </span>
-              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', currentAccount.account.alDia ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-                {currentAccount.account.alDia ? 'Al día' : 'Revisar estado de pago'}
+              <span className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', currentAccount.account.alDia && currentAccount.account.canRedeemProducts ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
+                {currentAccount.account.alDia && currentAccount.account.canRedeemProducts ? 'Canjes habilitados' : 'Canjes no habilitados'}
               </span>
             </div>
-            {currentAccount.statement ? (
-              <>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">{Number(currentAccount.statement.snapshot?.closingBalance || 0) < 0 ? 'Saldo a favor' : Number(currentAccount.statement.snapshot?.closingBalance || 0) > 0 ? 'Saldo pendiente informado' : 'Sin saldo informado'}</p><p className="mt-1 text-lg font-bold text-gray-900">{formatCurrency(Number(currentAccount.statement.snapshot?.closingBalance || 0))}</p></div>
-                  <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Fecha del informe</p><p className="mt-1 text-lg font-bold text-gray-900">{formatDateTime(currentAccount.statement.reportDate)}</p></div>
-                </div>
-                <p className="mt-3 text-xs text-amber-700">{currentAccount.statement.overdueStatusMessage}</p>
-                {currentAccount.statement.movements?.length > 0 && (
-                  <details className="mt-3">
-                    <summary className="cursor-pointer text-sm font-medium text-primary-700">Ver últimos movimientos</summary>
-                    <div className="mt-2 divide-y divide-gray-100">
-                      {currentAccount.statement.movements.slice(0, 10).map((movement: any, index: number) => (
-                        <div key={index} className="flex items-center justify-between gap-3 py-2 text-xs">
-                          <div><p className="font-medium text-gray-800">{movement.documentType} {movement.documentNumber || ''}</p><p className="text-gray-500">{formatDateTime(movement.movementDate)}</p></div>
-                          <div className="text-right"><p className="font-medium text-gray-800">{formatCurrency(Number(Number(movement.debit) > 0 ? movement.debit : movement.credit))}</p><p className="text-gray-500">{Number(movement.debit) > 0 ? 'Débito' : 'Crédito'}</p></div>
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                )}
-              </>
-            ) : <p className="mt-3 text-sm text-gray-500">Todavía no hay un estado de cuenta confirmado disponible.</p>}
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              {currentAccount.account.discountsEnabled && <span className="rounded-full bg-green-50 px-2 py-1 text-green-700">Descuentos habilitados</span>}
-              {currentAccount.account.termsEnabled && <span className="rounded-full bg-blue-50 px-2 py-1 text-blue-700">Plazos habilitados</span>}
-              {currentAccount.account.otherBenefitsEnabled && <span className="rounded-full bg-purple-50 px-2 py-1 text-purple-700">Otros beneficios habilitados</span>}
-              {currentAccount.account.canRedeemProducts && <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">Canje habilitado</span>}
-            </div>
+            <p className="mt-3 text-sm text-gray-600">
+              {currentAccount.account.alDia && currentAccount.account.canRedeemProducts
+                ? 'Tenés habilitado el canje de premios con tus puntos.'
+                : 'En este momento no tenés habilitado el canje de premios.'}
+            </p>
           </section>
         )}
 
@@ -337,81 +318,23 @@ export default function ClientHome() {
 
         {/* Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
-          <StatCard 
-            icon={Gift} 
-            label="Premios" 
-            value={prizesAvailable} 
-            color="bg-amber-500" 
-            link="/app/prizes"
-          />
-          <StatCard 
-            icon={TrendingUp} 
-            label="Puntos ganados" 
-            value={profile.totalPointsEarned} 
-            color="bg-primary-600" 
-            link="/app/points"
-          />
-          <StatCard 
-            icon={Award} 
-            label="Promociones" 
-            value={stats.activePromotions} 
-            color="bg-purple-500" 
-            link="/app/promotions"
-          />
-          <StatCard 
-            icon={Trophy} 
-            label="Desafíos" 
-            value={stats.activeChallenges} 
-            color="bg-yellow-500" 
-            link="/app/challenges"
-          />
-          <StatCard 
-            icon={Ticket} 
-            label="Cupones" 
-            value={stats.availableCoupons} 
-            color="bg-green-500" 
-            link="/app/coupons"
-          />
-          <StatCard 
-            icon={AlertTriangle} 
-            label="Por vencer" 
-            value={stats.expiringCoupons} 
-            color="bg-red-500" 
-            link="/app/coupons"
-          />
+          <StatCard icon={Gift} label="Premios" value={prizesAvailable} color="bg-amber-500" link="/app/prizes" />
+          <StatCard icon={TrendingUp} label="Puntos ganados" value={profile.totalPointsEarned} color="bg-primary-600" link="/app/points" />
+          <StatCard icon={Award} label="Promociones" value={stats.activePromotions} color="bg-purple-500" link="/app/promotions" />
+          <StatCard icon={Trophy} label="Desafíos" value={stats.activeChallenges} color="bg-yellow-500" link="/app/challenges" />
+          <StatCard icon={Ticket} label="Cupones" value={stats.availableCoupons} color="bg-green-500" link="/app/coupons" />
+          <StatCard icon={AlertTriangle} label="Por vencer" value={stats.expiringCoupons} color="bg-red-500" link="/app/coupons" />
         </div>
 
         {/* Promociones */}
-        {(promotions.length > 0 || challenges.length > 0 || coupons.length > 0) && (
+        {(promotions.length > 0 || challenges.length > 0 || coupons.length > 0 || recentPurchases.length > 0 || benefits.length > 0) && (
           <div className="space-y-6">
-            {promotions.length > 0 && (
-              <SectionHeader title="Promociones Activas" link="/app/promotions" icon={Sparkles} />
-            )}
-            {promotions.length > 0 && (
-              <PromotionCarousel promotions={promotions} />
-            )}
-
-            {challenges.length > 0 && (
-              <SectionHeader title="Mis Desafíos" link="/app/challenges" icon={Trophy} />
-            )}
-            {challenges.length > 0 && (
-              <div className="space-y-3">
-                {challenges.slice(0, 3).map((challenge) => (
-                  <ChallengeCard key={challenge.id} challenge={challenge} />
-                ))}
-              </div>
-            )}
-
-            {coupons.length > 0 && (
-              <SectionHeader title="Mis Cupones" link="/app/coupons" icon={Ticket} />
-            )}
-            {coupons.length > 0 && (
-              <div className="space-y-3">
-                {coupons.slice(0, 3).map((coupon) => (
-                  <CouponCard key={coupon.id} coupon={coupon} />
-                ))}
-              </div>
-            )}
+            {promotions.length > 0 && <SectionHeader title="Promociones Activas" link="/app/promotions" icon={Sparkles} />}
+            {promotions.length > 0 && <PromotionCarousel promotions={promotions} />}
+            {challenges.length > 0 && <SectionHeader title="Mis Desafíos" link="/app/challenges" icon={Trophy} />}
+            {challenges.length > 0 && <div className="space-y-3">{challenges.slice(0, 3).map((challenge) => <ChallengeCard key={challenge.id} challenge={challenge} />)}</div>}
+            {coupons.length > 0 && <SectionHeader title="Mis Cupones" link="/app/coupons" icon={Ticket} />}
+            {coupons.length > 0 && <div className="space-y-3">{coupons.slice(0, 3).map((coupon) => <CouponCard key={coupon.id} coupon={coupon} />)}</div>}
 
             {expiringCoupons.length > 0 && (
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
@@ -429,10 +352,7 @@ export default function ClientHome() {
                           <p className="text-xs text-gray-500">Código: {coupon.code}</p>
                         </div>
                       </div>
-                      <span className={cn(
-                        'px-2 py-1 rounded-full text-xs font-medium',
-                        coupon.daysLeft <= 1 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
-                      )}>
+                      <span className={cn('px-2 py-1 rounded-full text-xs font-medium', coupon.daysLeft <= 1 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')}>
                         {coupon.daysLeft} día{coupon.daysLeft !== 1 ? 's' : ''}
                       </span>
                     </div>
@@ -441,31 +361,32 @@ export default function ClientHome() {
               </div>
             )}
 
-            {benefits.length > 0 && (
-              <SectionHeader title="Mis Beneficios" icon={Shield} />
-            )}
-            {benefits.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {benefits.slice(0, 4).map((benefit) => (
-                  <BenefitCard key={benefit.id} benefit={benefit} />
-                ))}
-              </div>
+            {benefits.length > 0 && <SectionHeader title="Mis Beneficios" icon={Shield} />}
+            {benefits.length > 0 && <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{benefits.slice(0, 4).map((benefit) => <BenefitCard key={benefit.id} benefit={benefit} />)}</div>}
+
+            {redemptions.length > 0 && (
+              <>
+                <SectionHeader title="Últimos canjes" link="/app/prizes" icon={Gift} />
+                <div className="space-y-2">
+                  {redemptions.slice(0, 3).map((redemption) => (
+                    <div key={redemption.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3">
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{redemption.prizeName}</p>
+                        <p className="text-xs text-gray-500">{formatDateTime(redemption.createdAt)} · {redemption.status === 'PENDIENTE' ? 'Pendiente de entrega' : redemption.status}</p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold text-amber-700">-{formatNumber(redemption.pointsSpent)} pts</p>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
 
-            {recentPurchases.length > 0 && (
-              <SectionHeader title="Últimas Compras" link="/app/purchases" icon={CreditCard} />
-            )}
-            {recentPurchases.length > 0 && (
-              <div className="space-y-2">
-                {recentPurchases.slice(0, 3).map((purchase) => (
-                  <PurchaseRow key={purchase.id} purchase={purchase} />
-                ))}
-              </div>
-            )}
+            {recentPurchases.length > 0 && <SectionHeader title="Últimas Compras" link="/app/purchases" icon={CreditCard} />}
+            {recentPurchases.length > 0 && <div className="space-y-2">{recentPurchases.slice(0, 3).map((purchase) => <PurchaseRow key={purchase.id} purchase={purchase} />)}</div>}
           </div>
         )}
 
-        {!promotions.length && !challenges.length && !coupons.length && !recentPurchases.length && !benefits.length && (
+        {!promotions.length && !challenges.length && !coupons.length && !recentPurchases.length && !redemptions.length && !benefits.length && !(currentAccount?.account?.active) && (
           <div className="text-center py-12">
             <Award className="w-16 h-16 mx-auto mb-4 text-gray-300" />
             <h2 className="text-xl font-semibold text-gray-900 mb-2">¡Bienvenido a Robles Club!</h2>
@@ -491,16 +412,8 @@ interface StatCardProps {
 function StatCard({ icon: Icon, label, value, color, link }: StatCardProps) {
   const navigate = useNavigate();
   return (
-    <button
-      onClick={() => navigate(link)}
-      className={cn(
-        'p-4 rounded-xl bg-white border border-gray-200 transition-all hover:shadow-md hover:-translate-y-0.5',
-        'flex flex-col items-center text-center'
-      )}
-    >
-      <div className={cn('p-3 rounded-xl', color)}>
-        <Icon className="w-6 h-6 text-white" />
-      </div>
+    <button onClick={() => navigate(link)} className={cn('p-4 rounded-xl bg-white border border-gray-200 transition-all hover:shadow-md hover:-translate-y-0.5', 'flex flex-col items-center text-center')}>
+      <div className={cn('p-3 rounded-xl', color)}><Icon className="w-6 h-6 text-white" /></div>
       <p className="mt-2 text-2xl font-bold text-gray-900">{formatNumber(value)}</p>
       <p className="text-xs text-gray-500">{label}</p>
     </button>
@@ -523,41 +436,23 @@ interface ChallengeCardProps {
 
 function ChallengeCard({ challenge }: ChallengeCardProps) {
   const progressPercent = Math.min(100, (challenge.progress / challenge.target) * 100);
-  
   return (
     <div className={cn('bg-white rounded-xl border border-gray-200 overflow-hidden', challenge.completed && 'bg-green-50 border-green-200')}>
-      {challenge.imageUrl && (
-        <div className="aspect-[16/9] bg-gray-50 border-b border-gray-100 p-2">
-          <img src={challenge.imageUrl} alt={challenge.name} className="w-full h-full object-contain" loading="lazy" />
-        </div>
-      )}
+      {challenge.imageUrl && <div className="aspect-[16/9] bg-gray-50 border-b border-gray-100 p-2"><img src={challenge.imageUrl} alt={challenge.name} className="w-full h-full object-contain" loading="lazy" /></div>}
       <div className="p-4">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-amber-100 rounded-lg">
-            <Trophy className="w-5 h-5 text-amber-600" />
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-amber-100 rounded-lg"><Trophy className="w-5 h-5 text-amber-600" /></div>
+            <div>
+              <h3 className="font-semibold text-gray-900">{challenge.name}</h3>
+              <p className="text-xs text-gray-500">{challengeTypeLabels[challenge.type] || challenge.type}</p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-semibold text-gray-900">{challenge.name}</h3>
-            <p className="text-xs text-gray-500">{challengeTypeLabels[challenge.type] || challenge.type}</p>
-          </div>
+          {challenge.completed && <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">Completado</span>}
         </div>
-        {challenge.completed && (
-          <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-            Completado
-          </span>
-        )}
-      </div>
-      <p className="text-sm text-gray-600 mb-3">{challenge.description}</p>
-      <div className="h-2 bg-gray-200 rounded-full overflow-hidden mb-2">
-        <div 
-          className={cn('h-full rounded-full transition-all duration-500', challenge.completed ? 'bg-green-500' : 'bg-primary-500')}
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-gray-500">{challenge.progress} / {challenge.target}</span>
-      </div>
+        <p className="text-sm text-gray-600 mb-3">{challenge.description}</p>
+        <div className="h-2 bg-gray-200 rounded-full overflow-hidden mb-2"><div className={cn('h-full rounded-full transition-all duration-500', challenge.completed ? 'bg-green-500' : 'bg-primary-500')} style={{ width: `${progressPercent}%` }} /></div>
+        <div className="flex items-center justify-between text-xs"><span className="text-gray-500">{challenge.progress} / {challenge.target}</span></div>
       </div>
     </div>
   );
@@ -576,13 +471,10 @@ interface CouponCardProps {
 
 function CouponCard({ coupon }: CouponCardProps) {
   const daysLeft = Math.ceil((new Date(coupon.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  
   return (
     <div className="p-4 bg-white rounded-xl border border-gray-200 flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-green-100 rounded-lg">
-          <Ticket className="w-5 h-5 text-green-600" />
-        </div>
+        <div className="p-2 bg-green-100 rounded-lg"><Ticket className="w-5 h-5 text-green-600" /></div>
         <div>
           <h3 className="font-semibold text-gray-900">{coupon.name}</h3>
           <p className="text-xs text-gray-500">Código: {coupon.code}</p>
@@ -590,14 +482,9 @@ function CouponCard({ coupon }: CouponCardProps) {
       </div>
       <div className="flex items-center gap-2">
         <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-          {coupon.type === 'DESCUENTO_PORCENTUAL' ? `-${coupon.value}%` : 
-           coupon.type === 'PUNTOS_BONUS' ? `+${coupon.value} pts` : coupon.value}
+          {coupon.type === 'DESCUENTO_PORCENTUAL' ? `-${coupon.value}%` : coupon.type === 'PUNTOS_BONUS' ? `+${coupon.value} pts` : coupon.value}
         </span>
-        <span className={cn(
-          'px-2 py-1 rounded-full text-xs font-medium',
-          daysLeft <= 1 ? 'bg-red-100 text-red-700' : 
-          daysLeft <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'
-        )}>
+        <span className={cn('px-2 py-1 rounded-full text-xs font-medium', daysLeft <= 1 ? 'bg-red-100 text-red-700' : daysLeft <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600')}>
           {daysLeft} día{daysLeft !== 1 ? 's' : ''}
         </span>
       </div>
@@ -623,14 +510,11 @@ function BenefitCard({ benefit }: BenefitCardProps) {
   const Icon = typeIcons[benefit.type] || Shield;
   const color = typeColors[benefit.type] || 'bg-gray-500';
   const daysLeft = benefit.endDate ? Math.ceil((new Date(benefit.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null;
-
   return (
     <div className="p-4 bg-white rounded-xl border border-gray-200 hover:shadow-md transition-shadow">
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
-          <div className={cn('p-2 rounded-lg', color)}>
-            <Icon className="w-5 h-5 text-white" />
-          </div>
+          <div className={cn('p-2 rounded-lg', color)}><Icon className="w-5 h-5 text-white" /></div>
           <div>
             <h3 className="font-semibold text-gray-900">{benefit.name}</h3>
             <p className="text-xs text-gray-500">{typeLabels[benefit.type] || benefit.type}</p>
@@ -640,55 +524,15 @@ function BenefitCard({ benefit }: BenefitCardProps) {
       </div>
       <p className="text-sm text-gray-600 mb-3 line-clamp-2">{benefit.description}</p>
       <div className="flex items-center gap-2 text-sm">
-        {benefit.type === 'DESCUENTO_PORCENTUAL' && (
-          <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full">
-            <Sparkles className="w-3 h-3 inline mr-1" /> -{benefit.value}%
-          </span>
-        )}
-        {benefit.type === 'MULTIPLICADOR_PUNTOS' && (
-          <span className="px-2 py-1 bg-purple-100 text-purple-700 rounded-full">
-            <Zap className="w-3 h-3 inline mr-1" /> x{benefit.value}
-          </span>
-        )}
-        {benefit.type === 'ENVIO_GRATIS' && (
-          <span className="px-2 py-1 bg-cyan-100 text-cyan-700 rounded-full">
-            <Gift className="w-3 h-3 inline mr-1" /> Envío Gratis
-          </span>
-        )}
-        {benefit.type === 'PRODUCTO_BONIFICADO' && (
-          <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full">
-            <Gift className="w-3 h-3 inline mr-1" /> Producto Bonificado
-          </span>
-        )}
-        {benefit.type === 'ACCESO_ANTICIPADO' && (
-          <span className="px-2 py-1 bg-violet-100 text-violet-700 rounded-full">
-            <Shield className="w-3 h-3 inline mr-1" /> Acceso Anticipado
-          </span>
-        )}
-        {benefit.type === 'REGALO_CUMPLEANOS' && (
-          <span className="px-2 py-1 bg-pink-100 text-pink-700 rounded-full">
-            <Heart className="w-3 h-3 inline mr-1" /> Regalo Cumpleaños
-          </span>
-        )}
-        {benefit.type === 'ATENCION_PRIORITARIA' && (
-          <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full">
-            <Crown className="w-3 h-3 inline mr-1" /> Atención Prioritaria
-          </span>
-        )}
-        {daysLeft !== null && daysLeft > 0 && (
-          <span className={cn(
-            'px-2 py-1 rounded-full text-xs font-medium ml-auto',
-            daysLeft <= 1 ? 'bg-red-100 text-red-700' : 
-            daysLeft <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'
-          )}>
-            {daysLeft} día{daysLeft !== 1 ? 's' : ''}
-          </span>
-        )}
-        {benefit.autoApply && (
-          <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs">
-            Automático
-          </span>
-        )}
+        {benefit.type === 'DESCUENTO_PORCENTUAL' && <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full"><Sparkles className="w-3 h-3 inline mr-1" /> -{benefit.value}%</span>}
+        {benefit.type === 'MULTIPLICADOR_PUNTOS' && <span className="px-2 py-1 bg-purple-100 text-purple-700 rounded-full"><Zap className="w-3 h-3 inline mr-1" /> x{benefit.value}</span>}
+        {benefit.type === 'ENVIO_GRATIS' && <span className="px-2 py-1 bg-cyan-100 text-cyan-700 rounded-full"><Gift className="w-3 h-3 inline mr-1" /> Envío Gratis</span>}
+        {benefit.type === 'PRODUCTO_BONIFICADO' && <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full"><Gift className="w-3 h-3 inline mr-1" /> Producto Bonificado</span>}
+        {benefit.type === 'ACCESO_ANTICIPADO' && <span className="px-2 py-1 bg-violet-100 text-violet-700 rounded-full"><Shield className="w-3 h-3 inline mr-1" /> Acceso Anticipado</span>}
+        {benefit.type === 'REGALO_CUMPLEANOS' && <span className="px-2 py-1 bg-pink-100 text-pink-700 rounded-full"><Heart className="w-3 h-3 inline mr-1" /> Regalo Cumpleaños</span>}
+        {benefit.type === 'ATENCION_PRIORITARIA' && <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full"><Crown className="w-3 h-3 inline mr-1" /> Atención Prioritaria</span>}
+        {daysLeft !== null && daysLeft > 0 && <span className={cn('px-2 py-1 rounded-full text-xs font-medium ml-auto', daysLeft <= 1 ? 'bg-red-100 text-red-700' : daysLeft <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600')}>{daysLeft} día{daysLeft !== 1 ? 's' : ''}</span>}
+        {benefit.autoApply && <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs">Automático</span>}
       </div>
     </div>
   );
@@ -716,9 +560,7 @@ function PurchaseRow({ purchase }: PurchaseRowProps) {
       </div>
       <div className="text-right">
         <p className="font-semibold text-gray-900">{formatCurrency(purchase.total)}</p>
-        <p className="text-xs text-green-600 flex items-center gap-1">
-          <Award className="w-3 h-3" /> +{formatNumber(purchase.pointsEarned)}
-        </p>
+        <p className="text-xs text-green-600 flex items-center gap-1"><Award className="w-3 h-3" /> +{formatNumber(purchase.pointsEarned)}</p>
       </div>
     </div>
   );
@@ -728,15 +570,8 @@ function SectionHeader({ title, link, icon: Icon }: { title: string; link?: stri
   const navigate = useNavigate();
   return (
     <div className="flex items-center justify-between mb-3">
-      <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
-        <Icon className="w-5 h-5 text-primary-600" />
-        {title}
-      </h2>
-      {link && (
-        <button onClick={() => navigate(link)} className="text-sm text-primary-600 hover:underline flex items-center gap-1">
-          Ver todas <ChevronRight className="w-4 h-4" />
-        </button>
-      )}
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900"><Icon className="w-5 h-5 text-primary-600" />{title}</h2>
+      {link && <button onClick={() => navigate(link)} className="text-sm text-primary-600 hover:underline flex items-center gap-1">Ver todas <ChevronRight className="w-4 h-4" /></button>}
     </div>
   );
 }
