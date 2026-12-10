@@ -342,7 +342,11 @@ export const redeemPrizeByClient = async (req: Request, res: Response, next: Nex
     if (!user) throw new AppError(404, 'Cliente no encontrado');
     if (!user.clientProfile) throw new AppError(400, 'Perfil de cliente no encontrado');
     
-    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, alDia: true, canRedeemProducts: true } });
+    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { id: true, active: true, alDia: true, canRedeemProducts: true } });
+    const overdueReview = currentAccount?.active ? await CurrentAccountService.getOverdueReview(currentAccount.id) : null;
+    if (currentAccount?.active && overdueReview?.thresholdExceeded) {
+      throw new AppError(403, 'El canje está suspendido porque hay facturas con más de ' + overdueReview.thresholdDays + ' días de vencimiento. Contactá a administración.');
+    }
     if (currentAccount?.active && !currentAccount.alDia) {
       throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
     }
