@@ -118,6 +118,50 @@ export class CurrentAccountService {
     return { id: found.id, firstName: found.firstName, lastName: found.lastName, dni: found.dni, branchId: found.branchId };
   }
 
+  static async getOverdueReview(accountId: string) {
+    const thresholdDays = await SystemConfigService.getCurrentAccountOverdueDays();
+    const latest = await prisma.accountStatementImport.findFirst({
+      where: { accountId, status: 'CONFIRMADO', isHistorical: false, reportDate: { not: null } },
+      orderBy: [{ reportDate: 'desc' }, { confirmedAt: 'desc' }],
+      select: {
+        reportDate: true,
+        snapshot: { select: { closingBalance: true } },
+        movements: {
+          where: { dueDate: { not: null }, debit: { gt: 0 } },
+          orderBy: { dueDate: 'asc' },
+          select: { id: true, documentType: true, documentNumber: true, dueDate: true, debit: true },
+        },
+      },
+    });
+    const today = new Date();
+    const startTodayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    const documents = (latest?.movements ?? []).map(movement => {
+      const due = movement.dueDate!;
+      const dueDayUtc = Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate());
+      const daysOverdue = Math.max(0, Math.floor((startTodayUtc - dueDayUtc) / 86400000));
+      return {
+        id: movement.id,
+        documentType: movement.documentType,
+        documentNumber: movement.documentNumber,
+        dueDate: due,
+        amount: Number(movement.debit),
+        daysOverdue,
+      };
+    }).filter(document => document.daysOverdue > 0);
+    const thresholdDocuments = documents.filter(document => document.daysOverdue >= thresholdDays);
+    const hasPositiveBalance = Number(latest?.snapshot?.closingBalance ?? 0) > 0;
+    return {
+      needed: documents.length > 0,
+      thresholdDays,
+      thresholdExceeded: thresholdDays > 0 && hasPositiveBalance && thresholdDocuments.length > 0,
+      reportDate: latest?.reportDate ?? null,
+      documents,
+      thresholdDocuments,
+      positiveBalance: hasPositiveBalance,
+      disclaimer: 'Los vencimientos se detectan en el último estado de cuenta confirmado. El saldo final deudor se usa como condición adicional; los recibos no se imputan automáticamente a cada factura.',
+    };
+  }
+
   private static async getAccountOrThrow(accountId: string) {
     const account = await prisma.currentAccount.findUnique({
       where: { id: accountId },
@@ -186,8 +230,9 @@ export class CurrentAccountService {
     const totalsMap = new Map(painterTotals.map(t => [t.painterId, t._sum.painterPoints ?? 0]));
 
     return {
-      accounts: accounts.map(a => ({
+      accounts: await Promise.all(accounts.map(async a => ({
         id: a.id,
+        overdueReview: await this.getOverdueReview(a.id),
         active: a.active,
         alDia: a.alDia,
         discountsEnabled: a.discountsEnabled,
@@ -240,7 +285,7 @@ export class CurrentAccountService {
               requestedByName: `${a.editRequests[0].requestedBy.firstName} ${a.editRequests[0].requestedBy.lastName}`,
             }
           : null,
-      })),
+      }))),
       pendingCount: await prisma.currentAccountRevision.count({ where: { status: 'PENDIENTE' } }),
     };
   }
@@ -757,38 +802,13 @@ export class CurrentAccountService {
     });
     if (!account) return null;
 
-    // Solo se consulta el último estado de cuenta confirmado. Estos documentos
-    // son vencimientos detectados, no una confirmación de deuda impaga: el PDF
-    // no permite relacionar recibos con facturas.
-    const latestStatement = await prisma.accountStatementImport.findFirst({
-      where: { accountId: account.id, status: 'CONFIRMADO', reportDate: { not: null } },
-      orderBy: [{ reportDate: 'desc' }, { confirmedAt: 'desc' }],
-      select: {
-        reportDate: true,
-        movements: {
-          where: { dueDate: { lt: new Date() }, debit: { gt: 0 } },
-          orderBy: { dueDate: 'asc' },
-          select: { id: true, documentType: true, documentNumber: true, dueDate: true, debit: true, daysOverdue: true },
-        },
-      },
-    });
-    const overdueDocuments = (latestStatement?.movements ?? []).map(movement => ({
-      id: movement.id,
-      documentType: movement.documentType,
-      documentNumber: movement.documentNumber,
-      dueDate: movement.dueDate,
-      amount: Number(movement.debit),
-      daysOverdue: movement.daysOverdue,
-    }));
-
+    const overdueReview = await this.getOverdueReview(account.id);
     return {
-      account,
-      overdueReview: {
-        needed: overdueDocuments.length > 0,
-        reportDate: latestStatement?.reportDate ?? null,
-        documents: overdueDocuments,
-        disclaimer: 'El estado de cuenta informa vencimientos anteriores; esto no confirma que sigan impagos porque los recibos no se imputan automáticamente a cada factura.',
+      account: {
+        ...account,
+        effectiveCanRedeemProducts: account.canRedeemProducts && !overdueReview.thresholdExceeded,
       },
+      overdueReview,
     };
   }
 }
