@@ -276,6 +276,9 @@ export default function ClientHome() {
               <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', currentAccount.account.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600')}>
                 {currentAccount.account.active ? 'Activa' : 'Inactiva'}
               </span>
+              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', currentAccount.account.alDia ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
+                {currentAccount.account.alDia ? 'Al día' : 'Revisar estado de pago'}
+              </span>
             </div>
             {currentAccount.statement ? (
               <>
