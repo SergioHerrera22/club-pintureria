@@ -135,6 +135,11 @@ export const initializeDefaultConfigs = async (req: AuthRequest, res: Response, 
         description: 'Mínimo de puntos en saldo para poder canjear premios (0 = sin mínimo)',
       },
       {
+        key: 'current_account_overdue_days',
+        value: { days: 30 },
+        description: 'Días de vencimiento que suspenden automáticamente los canjes de cuentas corrientes con saldo final deudor (30 o 60).',
+      },
+      {
         key: 'company_name',
         value: { name: 'Robles Pinturerias' },
         description: 'Nombre de la empresa para comunicaciones',
