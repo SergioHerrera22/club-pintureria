@@ -175,9 +175,9 @@ export default function CurrentAccountsFinancial() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg bg-primary-50 p-3"><p className="text-xs text-primary-700">Puntos disponibles</p><p className="text-xl font-bold text-primary-900">{formatNumber(account.client.currentPoints)}</p><p className="text-xs text-primary-700">{formatNumber(account.client.totalPointsEarned)} ganados · {formatNumber(account.client.totalPointsRedeemed)} canjeados</p></div>
-                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo de cuenta</p><p className="text-lg font-bold text-gray-900">{balance === null ? 'Sin estado' : money(balance)}</p><p className="text-xs text-gray-500">{balance === null ? 'Falta importar un estado' : balanceLabel(balance)}</p></div>
+                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo pendiente</p><p className="text-lg font-bold text-gray-900">{balance === null ? 'Sin estado' : money(balance)}</p><p className="text-xs text-gray-500">{balance === null ? 'Falta importar un estado' : balanceLabel(balance)}</p></div>
               </div>
-              {account.painter && <div className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"><div><p className="font-medium text-gray-800">Pintor designado: {account.painter.name}</p><p className="text-xs text-gray-500">DNI {account.painter.dni}</p></div><div className="text-right"><p className="font-semibold">{formatNumber(account.painter.currentPoints)} pts</p><p className="text-xs text-gray-500">Saldo del pintor</p></div></div>}
+              {account.painter && <div className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"><div><p className="font-medium text-gray-800">Pintor designado: {account.painter.name}</p><p className="text-xs text-gray-500">DNI {account.painter.dni}</p></div><div className="text-right"><p className="font-semibold">{formatNumber(account.painter.currentPoints)} pts</p><p className="text-xs text-gray-500">Puntos disponibles del pintor</p></div></div>}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                 <span>Estado de pago: {account.alDia ? 'Al día' : 'No está al día'}</span>
                 <span>{statement ? `Última actualización ${date(statement.reportDate)}` : 'Sin estado de cuenta confirmado'}</span>
@@ -198,7 +198,7 @@ export default function CurrentAccountsFinancial() {
           </header>
           <div className="space-y-5 p-4 sm:p-6">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Metric icon={<Wallet className="h-4 w-4" />} label="Saldo de cuenta" value={selected.statement?.snapshot ? money(selected.statement.snapshot.closingBalance) : 'Sin estado'} helper={selected.statement?.snapshot ? balanceLabel(Number(selected.statement.snapshot.closingBalance)) : 'No hay estado confirmado'} />
+              <Metric icon={<Wallet className="h-4 w-4" />} label="Saldo pendiente" value={selected.statement?.snapshot ? money(selected.statement.snapshot.closingBalance) : 'Sin estado'} helper={selected.statement?.snapshot ? balanceLabel(Number(selected.statement.snapshot.closingBalance)) : 'No hay estado confirmado'} />
               <Metric icon={<Award className="h-4 w-4" />} label="Puntos disponibles" value={formatNumber(selected.account.client.currentPoints)} helper={`${formatNumber(selected.account.client.totalPointsEarned)} ganados`} />
               <Metric icon={<Gift className="h-4 w-4" />} label="Puntos canjeados" value={formatNumber(selected.account.client.totalPointsRedeemed)} helper={`${selected.redemptions.length} canjes registrados en el historial`} />
               <Metric icon={<ShoppingBag className="h-4 w-4" />} label="Compras registradas" value={String(selected.purchases.length)} helper="Ventas cargadas por caja (hasta 100 recientes)" />
