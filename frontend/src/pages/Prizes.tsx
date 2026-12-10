@@ -216,7 +216,7 @@ export default function Prizes({ currentAccountsOnly = false }: { currentAccount
       }
       setShowModal(false);
       setEditingPrize(null);
-      form.reset({ code: '', name: '', description: '', imageUrl: '', pointsCost: 0, stock: 0, category: 'Descuentos', status: 'DISPONIBLE', isActive: true });
+      form.reset({ code: '', name: '', description: '', imageUrl: '', pointsCost: 0, stock: 0, category: 'Descuentos', status: 'DISPONIBLE', isActive: true, validFrom: '', validTo: '', isCurrentAccountOnly: currentAccountsOnly });
       fetchData();
     } catch (err: any) {
       setError(err.response?.data?.error || 'Error al guardar');
@@ -287,8 +287,8 @@ export default function Prizes({ currentAccountsOnly = false }: { currentAccount
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Catálogo de Premios</h1>
-          <p className="text-gray-500">Premios disponibles para canje por puntos</p>
+          <h1 className="text-2xl font-bold text-gray-900">{currentAccountsOnly ? 'Premios especiales para cuentas corrientes' : 'Catálogo de Premios'}</h1>
+          <p className="text-gray-500">{currentAccountsOnly ? 'Premios exclusivos para titulares de cuentas corrientes activas.' : 'Premios disponibles para canje por puntos'}</p>
         </div>
         <div className="flex gap-2">
           {isAdmin && (
@@ -446,6 +446,7 @@ export default function Prizes({ currentAccountsOnly = false }: { currentAccount
                       <span className={cn('badge', statusColors[prize.status])}>{statusLabels[prize.status]}</span>
                       <span className="text-sm text-gray-500">{prize.category}</span>
                     </div>
+                    {prize.isCurrentAccountOnly && <span className="mb-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Exclusivo cuenta corriente</span>}
                     <h3 className="font-medium text-gray-900 mb-1">{prize.name}</h3>
                     {prize.description && <p className="text-sm text-gray-500 line-clamp-2 mb-2">{prize.description}</p>}
                     <div className="flex items-center justify-between text-sm mb-2">
