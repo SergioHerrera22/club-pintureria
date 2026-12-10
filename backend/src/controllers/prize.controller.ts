@@ -149,7 +149,7 @@ export const redeemPrize = async (req: AuthRequest, res: Response, next: NextFun
     const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { id: true, active: true, alDia: true, canRedeemProducts: true } });
     const overdueReview = currentAccount?.active ? await CurrentAccountService.getOverdueReview(currentAccount.id) : null;
     if (currentAccount?.active && overdueReview?.thresholdExceeded) {
-      throw new AppError(403, 'El canje está suspendido porque hay facturas con más de ' + overdueReview.thresholdDays + ' días de vencimiento. Contactá a administración.');
+      throw new AppError(403, 'El canje está suspendido porque hay facturas con al menos ' + overdueReview.thresholdDays + ' días de vencimiento. Contactá a administración.');
     }
     if (currentAccount?.active && !currentAccount.alDia) {
       throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
@@ -323,7 +323,7 @@ export const getAvailablePrizes = async (req: Request, res: Response, next: Next
       })),
       currentPoints,
       canRedeem,
-      redemptionMessage: canRedeem ? null : overdueReview?.thresholdExceeded ? 'Hay facturas con más de ' + overdueReview.thresholdDays + ' días de vencimiento. Consultá con administración.' : !currentAccount?.alDia ? 'Para canjear premios, la cuenta corriente debe estar al día. Consultá con administración.' : 'El canje de premios está deshabilitado para esta cuenta corriente. Consultá en sucursal.',
+      redemptionMessage: canRedeem ? null : overdueReview?.thresholdExceeded ? 'Hay facturas con al menos ' + overdueReview.thresholdDays + ' días de vencimiento. Consultá con administración.' : !currentAccount?.alDia ? 'Para canjear premios, la cuenta corriente debe estar al día. Consultá con administración.' : 'El canje de premios está deshabilitado para esta cuenta corriente. Consultá en sucursal.',
     });
   } catch (error) {
     next(error);
@@ -345,7 +345,7 @@ export const redeemPrizeByClient = async (req: Request, res: Response, next: Nex
     const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { id: true, active: true, alDia: true, canRedeemProducts: true } });
     const overdueReview = currentAccount?.active ? await CurrentAccountService.getOverdueReview(currentAccount.id) : null;
     if (currentAccount?.active && overdueReview?.thresholdExceeded) {
-      throw new AppError(403, 'El canje está suspendido porque hay facturas con más de ' + overdueReview.thresholdDays + ' días de vencimiento. Contactá a administración.');
+      throw new AppError(403, 'El canje está suspendido porque hay facturas con al menos ' + overdueReview.thresholdDays + ' días de vencimiento. Contactá a administración.');
     }
     if (currentAccount?.active && !currentAccount.alDia) {
       throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
