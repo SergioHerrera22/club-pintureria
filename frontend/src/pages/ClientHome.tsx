@@ -267,21 +267,20 @@ export default function ClientHome() {
 
         {currentAccount?.account?.active && (
           <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-full', currentAccount.account.alDia ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700')}>
-                {currentAccount.account.alDia ? <CheckCircle className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Mi cuenta corriente</p>
+                <h2 className="mt-1 text-lg font-semibold text-gray-900">{currentAccount.account.razonSocial || client.firstName + ' ' + client.lastName}</h2>
+                {currentAccount.account.cuit && <p className="text-xs text-gray-500">CUIT {currentAccount.account.cuit}</p>}
               </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Estado de tu cuenta corriente</p>
-                <p className={cn('mt-1 text-lg font-bold', currentAccount.account.alDia ? 'text-green-700' : 'text-amber-700')}>
-                  {currentAccount.account.alDia ? 'Estás al día' : 'Tu cuenta no está al día'}
-                </p>
-              </div>
+              <span className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', currentAccount.account.alDia && currentAccount.account.canRedeemProducts ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
+                {currentAccount.account.alDia && currentAccount.account.canRedeemProducts ? 'Canjes habilitados' : 'Canjes no habilitados'}
+              </span>
             </div>
             <p className="mt-3 text-sm text-gray-600">
-              {currentAccount.account.alDia
-                ? 'Podés canjear tus premios con los puntos disponibles.'
-                : 'Para poder canjear premios, necesitás estar al día con los pagos de tu cuenta corriente.'}
+              {currentAccount.account.alDia && currentAccount.account.canRedeemProducts
+                ? 'Tenés habilitado el canje de premios con tus puntos.'
+                : 'En este momento no tenés habilitado el canje de premios.'}
             </p>
           </section>
         )}
@@ -440,7 +439,7 @@ export default function ClientHome() {
           </div>
         )}
 
-        {!promotions.length && !challenges.length && !coupons.length && !recentPurchases.length && !benefits.length && (
+        {!promotions.length && !challenges.length && !coupons.length && !recentPurchases.length && !benefits.length && !(currentAccount?.account?.active) && (
           <div className="text-center py-12">
             <Award className="w-16 h-16 mx-auto mb-4 text-gray-300" />
             <h2 className="text-xl font-semibold text-gray-900 mb-2">¡Bienvenido a Robles Club!</h2>
