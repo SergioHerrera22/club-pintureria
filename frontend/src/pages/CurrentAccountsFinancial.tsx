@@ -48,7 +48,7 @@ type Dashboard = {
     painterPoints: number; status: string; createdAt: string; branch: string | null; cashier: string;
     items: Array<{ name: string; code: string; quantity: number; lineTotal: number }>;
   }>;
-  redemptions: Array<{ id: string; prizeName: string; category: string; pointsSpent: number; status: string; createdAt: string; processedAt: string | null }>;
+  redemptions: Array<{ id: string; userId: string; userName: string; prizeName: string; category: string; pointsSpent: number; status: string; createdAt: string; processedAt: string | null }>;
   statement: null | {
     originalName: string; reportDate: string | null; confirmedAt: string | null;
     snapshot: { openingBalance: string; totalDebits: string; totalCredits: string; closingBalance: string; difference: string; movementCount: number } | null;
@@ -239,8 +239,8 @@ export default function CurrentAccountsFinancial() {
             </section>
 
             <section className="overflow-hidden rounded-xl border bg-white">
-              <div className="border-b p-4"><h3 className="font-semibold">Canjes del titular</h3><p className="text-xs text-gray-500">Premios solicitados y puntos utilizados.</p></div>
-              {selected.redemptions.length === 0 ? <p className="p-6 text-sm text-gray-500">Todavía no hay canjes registrados.</p> : <div className="divide-y">{selected.redemptions.map(redemption => <div key={redemption.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium text-gray-900">{redemption.prizeName}</p><p className="text-xs text-gray-500">{redemption.category} · {date(redemption.createdAt)}</p></div><div className="text-right"><p className="font-semibold text-amber-700">-{formatNumber(redemption.pointsSpent)} pts</p><p className="text-xs text-gray-500">{redemption.status === 'PENDIENTE' ? 'Pendiente de entrega' : redemption.status}</p></div></div>)}</div>}
+              <div className="border-b p-4"><h3 className="font-semibold">Canjes del titular y del pintor</h3><p className="text-xs text-gray-500">Cada persona usa sus propios puntos y su catálogo de premios.</p></div>
+              {selected.redemptions.length === 0 ? <p className="p-6 text-sm text-gray-500">Todavía no hay canjes registrados.</p> : <div className="divide-y">{selected.redemptions.map(redemption => <div key={redemption.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium text-gray-900">{redemption.prizeName}</p><p className="text-xs text-gray-500">{redemption.userName} · {redemption.userId === selected.account.client.id ? 'Titular' : 'Pintor'} · {redemption.category} · {date(redemption.createdAt)}</p></div><div className="text-right"><p className="font-semibold text-amber-700">-{formatNumber(redemption.pointsSpent)} pts</p><p className="text-xs text-gray-500">{redemption.status === 'PENDIENTE' ? 'Pendiente de entrega' : redemption.status}</p></div></div>)}</div>}
             </section>
 
             <section className="overflow-hidden rounded-xl border bg-white">
