@@ -303,7 +303,7 @@ export default function ClientHome() {
               <div className="min-w-0">
                 <h3 className="font-semibold text-amber-900">{currentAccount.overdueReview.thresholdExceeded ? 'Facturas vencidas: canjes suspendidos' : 'Hay facturas con vencimientos para revisar'}</h3>
                 <p className="mt-1 text-sm text-amber-900">
-                  El último estado de cuenta registra {currentAccount.overdueReview.thresholdExceeded ? currentAccount.overdueReview.thresholdDocuments.length : currentAccount.overdueReview.documents.length} documento(s) con vencimiento pasado. {currentAccount.overdueReview.thresholdExceeded ? `Superaron el plazo de ${currentAccount.overdueReview.thresholdDays} días configurado por Robles, por eso los canjes están suspendidos.` : 'La administración está revisando la situación de tu cuenta.'}
+                  El último estado de cuenta registra {currentAccount.overdueReview.thresholdExceeded ? currentAccount.overdueReview.thresholdDocuments.length : currentAccount.overdueReview.documents.length} documento(s) con vencimiento pasado. {currentAccount.overdueReview.thresholdExceeded ? `Alcanzaron el plazo de ${currentAccount.overdueReview.thresholdDays} días configurado por Robles, por eso los canjes están suspendidos.` : 'La administración está revisando la situación de tu cuenta.'}
                 </p>
                 <div className="mt-3 space-y-2">
                   {currentAccount.overdueReview.documents.slice(0, 5).map((document: any) => (
