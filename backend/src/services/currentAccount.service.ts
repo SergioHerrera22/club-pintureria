@@ -497,7 +497,13 @@ export class CurrentAccountService {
               reviewedById: admin.id,
               reviewedByName: admin.firstName + ' ' + admin.lastName,
               reviewedAt: reviewedAt.toISOString(),
-              decisions: Object.fromEntries(changedDecisions.map(field => [field, changes[field]])),
+              decisions: {
+                ...(typeof changes.alDia === 'boolean' ? { alDia: changes.alDia } : {}),
+                ...(typeof changes.canRedeemProducts === 'boolean' ? { canRedeemProducts: changes.canRedeemProducts } : {}),
+                ...(typeof changes.discountsEnabled === 'boolean' ? { discountsEnabled: changes.discountsEnabled } : {}),
+                ...(typeof changes.termsEnabled === 'boolean' ? { termsEnabled: changes.termsEnabled } : {}),
+                ...(typeof changes.otherBenefitsEnabled === 'boolean' ? { otherBenefitsEnabled: changes.otherBenefitsEnabled } : {}),
+              },
             },
           },
         });
