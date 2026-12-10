@@ -540,6 +540,31 @@ export default function CurrentAccounts() {
   const [editTarget, setEditTarget] = useState<{ account: Account; mode: 'admin' | 'request' } | null>(null);
   const [reviewTarget, setReviewTarget] = useState<{ revision: AccountRevision; action: 'approve' | 'reject' } | null>(null);
   const [search, setSearch] = useState('');
+  const [overdueDays, setOverdueDays] = useState<'30' | '60'>('30');
+  const [savingOverdueDays, setSavingOverdueDays] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    api.get('/system-config/current_account_overdue_days')
+      .then(response => setOverdueDays(Number(response.data.value?.days) === 60 ? '60' : '30'))
+      .catch(() => setOverdueDays('30'));
+  }, [isAdmin]);
+
+  const saveOverdueDays = async () => {
+    setSavingOverdueDays(true);
+    try {
+      await api.put('/system-config/current_account_overdue_days', {
+        value: { days: Number(overdueDays) },
+        description: 'Días de vencimiento que suspenden automáticamente los canjes de cuentas corrientes con saldo final deudor.',
+      });
+      toast('success', 'Plazo de vencimiento actualizado');
+      await load();
+    } catch (err: any) {
+      toast('error', err.response?.data?.error || 'No se pudo guardar el plazo');
+    } finally {
+      setSavingOverdueDays(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -641,6 +666,26 @@ export default function CurrentAccounts() {
           )}
         </button>
       </div>
+
+      {isAdmin && tab === 'ACCOUNTS' && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-amber-950">Plazo para facturas vencidas</h2>
+              <p className="mt-1 text-xs text-amber-900">Si el último estado confirmado tiene saldo deudor y registra facturas vencidas por este plazo o más, el sistema suspende los canjes automáticamente.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <select value={overdueDays} onChange={e => setOverdueDays(e.target.value as '30' | '60')} className="input w-28 bg-white">
+                <option value="30">30 días</option>
+                <option value="60">60 días</option>
+              </select>
+              <button onClick={saveOverdueDays} disabled={savingOverdueDays} className="btn-primary whitespace-nowrap">
+                {savingOverdueDays ? 'Guardando…' : 'Guardar plazo'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {error && (
         <div className="flex items-center justify-between bg-red-50 border border-red-100 text-red-700 rounded-lg px-4 py-3 text-sm">
