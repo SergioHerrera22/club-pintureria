@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft, RefreshCw, Loader2, Search, FileText, X, Wallet,
-  Award, ShoppingBag, Gift, UserRound, CalendarDays, CircleAlert,
+  Award, ShoppingBag, Gift, CircleAlert,
 } from 'lucide-react';
 import api from '../lib/api';
 import { formatNumber } from '../lib/utils';
@@ -67,7 +67,6 @@ const balanceLabel = (value: number) => value < 0 ? 'Saldo a favor' : value > 0 
 export default function CurrentAccountsFinancial() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [statements, setStatements] = useState<Statement[]>([]);
-  const [finance, setFinance] = useState<any>(null);
   const [selected, setSelected] = useState<Dashboard | null>(null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -84,7 +83,6 @@ export default function CurrentAccountsFinancial() {
       ]);
       setAccounts(accountResponse.data.accounts || []);
       setStatements(financeResponse.data.accounts || []);
-      setFinance(financeResponse.data || null);
     } catch (err: any) {
       setError(err.response?.data?.error || 'No se pudo cargar la información de las cuentas.');
     } finally {
