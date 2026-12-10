@@ -334,23 +334,62 @@ export class AccountStatementImportService {
         update: snapshotData,
       });
 
-      // El PDF confirmado es el estado completo emitido por TGI. Reflejar
-      // su saldo final en la marca operativa "al día" sin imputar pagos ni
-      // alterar comprobantes: saldo <= 0 significa que no queda saldo deudor.
+      // Confirmar el PDF actualiza la información contable, pero NO decide
+      // si la cuenta está "Al día" ni modifica permisos: esa decisión es administrativa.
       const closingBalance = Number(snapshotData.closingBalance);
       if (!Number.isFinite(closingBalance)) {
         throw new AppError(409, 'El saldo final del estado de cuenta no es válido.');
       }
-      await tx.currentAccount.update({
-        where: { id: record.accountId },
-        data: { alDia: closingBalance <= 0 },
-      });
 
-      return tx.accountStatementImport.update({
+      const confirmed = await tx.accountStatementImport.update({
         where: { id: importId },
         data: { status: 'CONFIRMADO', confirmedAt: new Date(), confirmedById },
         include: { snapshot: true },
       });
+
+      // El PDF no permite imputar recibos a facturas. Por eso la alerta informa
+      // vencimientos detectados y pide verificarlos; nunca afirma que sigan impagos.
+      const overdueMovements = record.movements.filter(movement =>
+        movement.dueDate && movement.dueDate.getTime() < Date.now() && Number(movement.debit) > 0
+      );
+      if (overdueMovements.length > 0) {
+        const account = await tx.currentAccount.findUnique({
+          where: { id: record.accountId },
+          include: { client: { select: { id: true, firstName: true, lastName: true } } },
+        });
+        const admins = await tx.user.findMany({
+          where: { role: 'ADMIN', isActive: true },
+          select: { id: true },
+        });
+        const clientName = account
+          ? (account.razonSocial || account.client.firstName + ' ' + account.client.lastName)
+          : 'la cuenta corriente';
+        const metadata = { accountId: record.accountId, importId, overdueCount: overdueMovements.length };
+        if (account) {
+          await tx.notification.create({
+            data: {
+              userId: account.client.id,
+              type: 'CURRENT_ACCOUNT_OVERDUE_REVIEW',
+              title: 'Tenés vencimientos para revisar',
+              message: 'El último estado de cuenta registra ' + overdueMovements.length + ' documento(s) con fecha de vencimiento pasada. Estamos revisando la información; si ya realizaste el pago, contactá a Robles para verificar su imputación.',
+              metadata,
+            },
+          });
+        }
+        if (admins.length > 0) {
+          await tx.notification.createMany({
+            data: admins.map(admin => ({
+              userId: admin.id,
+              type: 'CURRENT_ACCOUNT_OVERDUE_REVIEW',
+              title: 'Revisar vencimientos de cuenta corriente',
+              message: clientName + ': el último estado de cuenta registra ' + overdueMovements.length + ' documento(s) con vencimiento pasado. Verificá si siguen pendientes y definí manualmente el estado de canjes y beneficios desde Cuentas Corrientes.',
+              metadata,
+            })),
+          });
+        }
+      }
+
+      return confirmed;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
