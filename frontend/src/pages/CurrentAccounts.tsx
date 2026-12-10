@@ -408,13 +408,13 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
             <p className="text-xs text-gray-400 mt-1">Formato: XX-XXXXXXX-X</p>
           </div>
           <div>
-            <label className="label">Razón social</label>
+            <label className="label">Razón social o nombre de la cuenta</label>
             <input
               type="text"
               value={razonSocial}
               onChange={(e) => setRazonSocial(e.target.value)}
               className="input"
-              placeholder="Nombre comercial de la empresa"
+              placeholder="Razón social o nombre comercial"
             />
           </div>
           <div>
@@ -605,6 +605,7 @@ export default function CurrentAccounts() {
   const filteredAccounts = accounts.filter((a) =>
     !search ||
     a.client.name.toLowerCase().includes(search.toLowerCase()) ||
+    (a.razonSocial?.toLowerCase().includes(search.toLowerCase()) ?? false) ||
     a.client.dni.includes(search) ||
     (a.painter?.name.toLowerCase().includes(search.toLowerCase()) ?? false) ||
     (a.painter?.dni.includes(search) ?? false)
@@ -705,7 +706,7 @@ export default function CurrentAccounts() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nombre o DNI (cliente o pintor)…"
+                placeholder="Buscar por razón social, nombre o DNI…"
                 className="input pl-9"
               />
             </div>
