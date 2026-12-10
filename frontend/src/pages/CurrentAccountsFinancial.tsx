@@ -122,7 +122,8 @@ export default function CurrentAccountsFinancial() {
 
   const totalBalance = statements.reduce((sum, row) => sum + Number(row.snapshot?.closingBalance || 0), 0);
   const activeAccounts = accounts.filter(account => account.active).length;
-  const accountsOnTime = accounts.filter(account => account.alDia && !account.overdueReview?.thresholdExceeded).length;
+  const accountsOnTime = accounts.filter(account => account.alDia).length;
+  const overdueAccounts = accounts.filter(account => account.overdueReview?.thresholdExceeded).length;
   const totalPoints = accounts.reduce((sum, account) => sum + account.client.totalPointsEarned, 0);
   const totalPainterPoints = accounts.reduce((sum, account) => sum + (account.painter?.totalPointsEarned ?? 0), 0);
   const totalRedeemed = accounts.reduce((sum, account) => sum + account.client.totalPointsRedeemed, 0);
@@ -146,6 +147,7 @@ export default function CurrentAccountsFinancial() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas activas</p><p className="mt-1 text-2xl font-bold">{activeAccounts}</p><p className="text-xs text-gray-500">De {accounts.length} cuentas registradas</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas al día</p><p className="mt-1 text-2xl font-bold">{accountsOnTime}</p><p className="text-xs text-gray-500">{accounts.length - accountsOnTime} con pagos pendientes</p></div>
+      <div className="rounded-xl border border-red-200 bg-red-50 p-4"><p className="text-xs font-medium text-red-700">Facturas vencidas</p><p className="mt-1 text-2xl font-bold text-red-900">{overdueAccounts}</p><p className="text-xs text-red-700">Cuentas con canjes suspendidos por el plazo configurado</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo de cuenta total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado cargado</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a pintores</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPainterPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
