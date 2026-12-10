@@ -2,14 +2,16 @@ import { prisma } from '../config/prisma';
 import { BenefitType } from '@prisma/client';
 
 export class BenefitService {
-  static async getActiveBenefits(includeCurrentAccountOnly = false) {
+  static async getActiveBenefits(includeCurrentAccountOnly = false, clientId?: string) {
     const now = new Date();
 
     return prisma.benefit.findMany({
       where: {
         isActive: true,
         isCurrentAccountOnly: includeCurrentAccountOnly ? undefined : false,
-        OR: [
+        ...(clientId ? { OR: [{ applicableClientIds: { isEmpty: true } }, { applicableClientIds: { has: clientId } }] } : {}),
+        AND: [
+          { OR: [
           { startDate: null },
           { startDate: { lte: now } },
         ],
