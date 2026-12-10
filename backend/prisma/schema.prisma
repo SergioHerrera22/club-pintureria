@@ -151,6 +151,8 @@ model Prize {
   stock       Int          @default(0)
   status      PrizeStatus  @default(DISPONIBLE)
   category    String
+  /// Premio exclusivo para titulares de una cuenta corriente activa.
+  isCurrentAccountOnly Boolean @default(false)
   isActive    Boolean      @default(true)
   validFrom   DateTime?
   validTo     DateTime?
