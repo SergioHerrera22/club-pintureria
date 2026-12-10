@@ -1,6 +1,8 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../lib/api';
+import Benefits from './Benefits';
+import Prizes from './Prizes';
 import { useAuthStore } from '../stores/authStore';
 import { cn, formatNumber, formatDateTime } from '../lib/utils';
 import { useToast } from '../components/Toast';
@@ -478,7 +480,7 @@ export default function CurrentAccounts() {
   const { user } = useAuthStore();
   const { toast } = useToast();
   const isAdmin = user?.role === 'ADMIN';
-  const [tab, setTab] = useState<'ACCOUNTS' | 'REQUESTS'>('ACCOUNTS');
+  const [tab, setTab] = useState<'ACCOUNTS' | 'REQUESTS' | 'BENEFITS' | 'PRIZES'>('ACCOUNTS');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [revisions, setRevisions] = useState<AccountRevision[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
@@ -522,7 +524,7 @@ export default function CurrentAccounts() {
 
   useEffect(() => {
     if (tab === 'ACCOUNTS') load();
-    else loadRevisions('PENDIENTE');
+    else if (tab === 'REQUESTS') loadRevisions('PENDIENTE');
   }, [tab, load, loadRevisions]);
 
   const filteredAccounts = accounts.filter((a) =>
@@ -566,6 +568,22 @@ export default function CurrentAccounts() {
         >
           Cuentas
         </button>
+        {isAdmin && (
+          <>
+            <button
+              onClick={() => setTab('BENEFITS')}
+              className={cn('px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors', tab === 'BENEFITS' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700')}
+            >
+              Beneficios
+            </button>
+            <button
+              onClick={() => setTab('PRIZES')}
+              className={cn('px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors', tab === 'PRIZES' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700')}
+            >
+              Premios especiales
+            </button>
+          </>
+        )}
         <button
           onClick={() => setTab('REQUESTS')}
           className={cn(
@@ -750,6 +768,10 @@ export default function CurrentAccounts() {
             </div>
           )}
         </>
+      ) : tab === 'BENEFITS' ? (
+        <Benefits currentAccountsOnly />
+      ) : tab === 'PRIZES' ? (
+        <Prizes currentAccountsOnly />
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">

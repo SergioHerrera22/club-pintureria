@@ -19,6 +19,7 @@ const prizeSchema = z.object({
   isActive: z.boolean().default(true),
   validFrom: z.string().optional(),
   validTo: z.string().optional(),
+  isCurrentAccountOnly: z.boolean().default(false),
 });
 
 type PrizeForm = z.infer<typeof prizeSchema>;
@@ -36,6 +37,7 @@ interface Prize {
   isActive: boolean;
   validFrom?: string;
   validTo?: string;
+  isCurrentAccountOnly?: boolean;
 }
 
 interface ClientInfo {
@@ -73,7 +75,7 @@ const statusLabels: Record<string, string> = {
   DESCOTINUADO: 'Descontinuado',
 };
 
-export default function Prizes() {
+export default function Prizes({ currentAccountsOnly = false }: { currentAccountsOnly?: boolean } = {}) {
   const { user } = useAuthStore();
   const isAdmin = user?.role === 'ADMIN';
   
@@ -107,13 +109,14 @@ export default function Prizes() {
       isActive: true,
       validFrom: '',
       validTo: '',
+      isCurrentAccountOnly: currentAccountsOnly,
     },
   });
   
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await api.get<{ prizes: Prize[]; pagination: any }>('/prizes?limit=100');
+      const res = await api.get<{ prizes: Prize[]; pagination: any }>(`/prizes?limit=100${currentAccountsOnly ? '&isCurrentAccountOnly=true' : ''}`);
       setPrizes(res.data.prizes);
     } catch {
       setError('Error al cargar premios');
@@ -199,13 +202,13 @@ export default function Prizes() {
   
   const [error, setError] = useState('');
   
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [currentAccountsOnly]);
   
   const handleSubmit = async (data: PrizeForm) => {
     setSaving(true);
     setError('');
     try {
-      const payload = { ...data, imageUrl: data.imageUrl || undefined };
+      const payload = { ...data, isCurrentAccountOnly: currentAccountsOnly || data.isCurrentAccountOnly, imageUrl: data.imageUrl || undefined };
       if (editingPrize) {
         await api.put(`/prizes/${editingPrize.id}`, payload);
       } else {
@@ -213,7 +216,7 @@ export default function Prizes() {
       }
       setShowModal(false);
       setEditingPrize(null);
-      form.reset({ code: '', name: '', description: '', imageUrl: '', pointsCost: 0, stock: 0, category: 'Descuentos', status: 'DISPONIBLE', isActive: true });
+      form.reset({ code: '', name: '', description: '', imageUrl: '', pointsCost: 0, stock: 0, category: 'Descuentos', status: 'DISPONIBLE', isActive: true, validFrom: '', validTo: '', isCurrentAccountOnly: currentAccountsOnly });
       fetchData();
     } catch (err: any) {
       setError(err.response?.data?.error || 'Error al guardar');
@@ -249,13 +252,14 @@ export default function Prizes() {
       isActive: prize.isActive,
       validFrom: prize.validFrom ? prize.validFrom.split('T')[0] : '',
       validTo: prize.validTo ? prize.validTo.split('T')[0] : '',
+      isCurrentAccountOnly: currentAccountsOnly || !!prize.isCurrentAccountOnly,
     });
     setShowModal(true);
   };
   
   const openCreate = () => {
     setEditingPrize(null);
-    form.reset({ code: '', name: '', description: '', imageUrl: '', pointsCost: 0, stock: 0, category: 'Descuentos', status: 'DISPONIBLE', isActive: true, validFrom: '', validTo: '' });
+    form.reset({ code: '', name: '', description: '', imageUrl: '', pointsCost: 0, stock: 0, category: 'Descuentos', status: 'DISPONIBLE', isActive: true, validFrom: '', validTo: '', isCurrentAccountOnly: currentAccountsOnly });
     setShowModal(true);
   };
   
@@ -283,8 +287,8 @@ export default function Prizes() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Catálogo de Premios</h1>
-          <p className="text-gray-500">Premios disponibles para canje por puntos</p>
+          <h1 className="text-2xl font-bold text-gray-900">{currentAccountsOnly ? 'Premios especiales para cuentas corrientes' : 'Catálogo de Premios'}</h1>
+          <p className="text-gray-500">{currentAccountsOnly ? 'Premios exclusivos para titulares de cuentas corrientes activas.' : 'Premios disponibles para canje por puntos'}</p>
         </div>
         <div className="flex gap-2">
           {isAdmin && (
@@ -442,6 +446,7 @@ export default function Prizes() {
                       <span className={cn('badge', statusColors[prize.status])}>{statusLabels[prize.status]}</span>
                       <span className="text-sm text-gray-500">{prize.category}</span>
                     </div>
+                    {prize.isCurrentAccountOnly && <span className="mb-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Exclusivo cuenta corriente</span>}
                     <h3 className="font-medium text-gray-900 mb-1">{prize.name}</h3>
                     {prize.description && <p className="text-sm text-gray-500 line-clamp-2 mb-2">{prize.description}</p>}
                     <div className="flex items-center justify-between text-sm mb-2">
@@ -545,6 +550,14 @@ export default function Prizes() {
                   <input type="number" min="0" {...form.register('stock', { valueAsNumber: true })} className="input" />
                 </div>
               </div>
+              {!currentAccountsOnly ? (
+                <label className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <input type="checkbox" {...form.register('isCurrentAccountOnly')} />
+                  Premio exclusivo para titulares de cuentas corrientes
+                </label>
+              ) : (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Este premio solo estará disponible para el titular de una cuenta corriente activa. El pintor designado seguirá viendo los premios generales.</div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="label">Estado</label>

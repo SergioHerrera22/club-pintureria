@@ -16,7 +16,7 @@ const staffBranchWhere = (req: AuthRequest): Prisma.UserWhereInput => {
 
 export const getPrizes = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { page = 1, limit = 20, search, category, status, isActive } = req.query;
+    const { page = 1, limit = 20, search, category, status, isActive, isCurrentAccountOnly } = req.query;
     
     const where: Prisma.PrizeWhereInput = {};
     const searchStr = Array.isArray(search) ? search[0] : search;
@@ -33,6 +33,7 @@ export const getPrizes = async (req: AuthRequest, res: Response, next: NextFunct
     if (categoryStr) where.category = categoryStr as string;
     if (statusStr) where.status = statusStr as PrizeStatus;
     if (isActiveStr !== undefined) where.isActive = isActiveStr === 'true';
+    if (isCurrentAccountOnly !== undefined) where.isCurrentAccountOnly = isCurrentAccountOnly === 'true';
     
     const [prizes, total] = await Promise.all([
       prisma.prize.findMany({
@@ -66,7 +67,7 @@ export const getPrizeById = async (req: AuthRequest, res: Response, next: NextFu
 
 export const createPrize = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { code, name, description, imageUrl, pointsCost, stock, category, validFrom, validTo } = req.body;
+    const { code, name, description, imageUrl, pointsCost, stock, category, validFrom, validTo, isCurrentAccountOnly } = req.body;
     
     const existing = await prisma.prize.findUnique({ where: { code } });
     if (existing) throw new AppError(409, 'Código de premio ya existe');
@@ -80,6 +81,7 @@ export const createPrize = async (req: AuthRequest, res: Response, next: NextFun
         pointsCost,
         stock,
         category,
+        isCurrentAccountOnly: isCurrentAccountOnly ?? false,
         validFrom: validFrom ? new Date(validFrom) : null,
         validTo: validTo ? new Date(validTo) : null,
       },
@@ -94,7 +96,7 @@ export const createPrize = async (req: AuthRequest, res: Response, next: NextFun
 export const updatePrize = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
-    const { name, description, imageUrl, pointsCost, stock, category, status, isActive, validFrom, validTo } = req.body;
+    const { name, description, imageUrl, pointsCost, stock, category, status, isActive, validFrom, validTo, isCurrentAccountOnly } = req.body;
     
     const data: Record<string, unknown> = {};
     if (name !== undefined) data.name = name;
@@ -105,6 +107,7 @@ export const updatePrize = async (req: AuthRequest, res: Response, next: NextFun
     if (category !== undefined) data.category = category;
     if (status !== undefined) data.status = status;
     if (isActive !== undefined) data.isActive = isActive;
+    if (isCurrentAccountOnly !== undefined) data.isCurrentAccountOnly = isCurrentAccountOnly;
     if (validFrom !== undefined) data.validFrom = validFrom ? new Date(validFrom) : null;
     if (validTo !== undefined) data.validTo = validTo ? new Date(validTo) : null;
     
@@ -150,6 +153,7 @@ export const redeemPrize = async (req: AuthRequest, res: Response, next: NextFun
     const prize = await prisma.prize.findUnique({ where: { id: prizeId } });
     if (!prize) throw new AppError(404, 'Premio no encontrado');
     if (!prize.isActive || prize.status !== 'DISPONIBLE') throw new AppError(400, 'Premio no disponible');
+    if (prize.isCurrentAccountOnly && !currentAccount?.active) throw new AppError(403, 'Este premio es exclusivo para titulares de cuentas corrientes activas.');
     if (prize.stock <= 0) throw new AppError(400, 'Premio sin stock');
     
     // Mínimo de puntos en saldo para poder canjear (redemption_min_points)
@@ -277,9 +281,12 @@ export const getAvailablePrizes = async (req: Request, res: Response, next: Next
     
     if (!user) throw new AppError(404, 'Cliente no encontrado');
     
+    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, canRedeemProducts: true } });
+    const canRedeem = !(currentAccount?.active && !currentAccount.canRedeemProducts);
     const now = new Date();
     const prizes = await prisma.prize.findMany({
       where: {
+        isCurrentAccountOnly: currentAccount?.active ? undefined : false,
         isActive: true,
         status: 'DISPONIBLE',
         stock: { gt: 0 },
@@ -291,9 +298,6 @@ export const getAvailablePrizes = async (req: Request, res: Response, next: Next
       orderBy: { pointsCost: 'asc' },
     });
     
-    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, canRedeemProducts: true } });
-    const canRedeem = !(currentAccount?.active && !currentAccount.canRedeemProducts);
-
     const currentPoints = user.clientProfile?.currentPoints || 0;
     
     res.json({
@@ -305,6 +309,7 @@ export const getAvailablePrizes = async (req: Request, res: Response, next: Next
         imageUrl: p.imageUrl,
         pointsCost: p.pointsCost,
         category: p.category,
+        isCurrentAccountOnly: p.isCurrentAccountOnly,
         canAfford: p.pointsCost <= currentPoints && canRedeem,
       })),
       currentPoints,
@@ -336,6 +341,7 @@ export const redeemPrizeByClient = async (req: Request, res: Response, next: Nex
     const prize = await prisma.prize.findUnique({ where: { id: prizeId } });
     if (!prize) throw new AppError(404, 'Premio no encontrado');
     if (!prize.isActive || prize.status !== 'DISPONIBLE') throw new AppError(400, 'Premio no disponible');
+    if (prize.isCurrentAccountOnly && !currentAccount?.active) throw new AppError(403, 'Este premio es exclusivo para titulares de cuentas corrientes activas.');
     if (prize.stock <= 0) throw new AppError(400, 'Premio sin stock');
     
     // Mínimo de puntos en saldo para poder canjear (redemption_min_points)

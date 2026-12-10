@@ -92,6 +92,7 @@ interface HomeData {
     type: string;
     value: number;
     autoApply: boolean;
+    isCurrentAccountOnly?: boolean;
     endDate: string | null;
   }>;
 }
@@ -275,11 +276,14 @@ export default function ClientHome() {
               <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', currentAccount.account.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600')}>
                 {currentAccount.account.active ? 'Activa' : 'Inactiva'}
               </span>
+              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', currentAccount.account.alDia ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
+                {currentAccount.account.alDia ? 'Al día' : 'Revisar estado de pago'}
+              </span>
             </div>
             {currentAccount.statement ? (
               <>
                 <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo del último estado</p><p className="mt-1 text-lg font-bold text-gray-900">{formatCurrency(Number(currentAccount.statement.snapshot?.closingBalance || 0))}</p></div>
+                  <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">{Number(currentAccount.statement.snapshot?.closingBalance || 0) < 0 ? 'Saldo a favor' : Number(currentAccount.statement.snapshot?.closingBalance || 0) > 0 ? 'Saldo pendiente informado' : 'Sin saldo informado'}</p><p className="mt-1 text-lg font-bold text-gray-900">{formatCurrency(Number(currentAccount.statement.snapshot?.closingBalance || 0))}</p></div>
                   <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Fecha del informe</p><p className="mt-1 text-lg font-bold text-gray-900">{formatDateTime(currentAccount.statement.reportDate)}</p></div>
                 </div>
                 <p className="mt-3 text-xs text-amber-700">{currentAccount.statement.overdueStatusMessage}</p>
@@ -610,6 +614,7 @@ interface BenefitCardProps {
     type: string;
     value: number;
     autoApply: boolean;
+    isCurrentAccountOnly?: boolean;
     endDate: string | null;
   };
 }
@@ -629,6 +634,7 @@ function BenefitCard({ benefit }: BenefitCardProps) {
           <div>
             <h3 className="font-semibold text-gray-900">{benefit.name}</h3>
             <p className="text-xs text-gray-500">{typeLabels[benefit.type] || benefit.type}</p>
+            {benefit.isCurrentAccountOnly && <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">Especial para cuenta corriente</span>}
           </div>
         </div>
       </div>

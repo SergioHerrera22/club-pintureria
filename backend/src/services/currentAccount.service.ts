@@ -145,10 +145,10 @@ export class CurrentAccountService {
       orderBy: { createdAt: 'desc' },
       include: {
         client: {
-          select: { id: true, firstName: true, lastName: true, dni: true, email: true, phone: true, branch: { select: { name: true, code: true } }, clientProfile: { select: { currentPoints: true, totalPointsEarned: true } } },
+          select: { id: true, firstName: true, lastName: true, dni: true, email: true, phone: true, branch: { select: { name: true, code: true } }, clientProfile: { select: { currentPoints: true, totalPointsEarned: true, totalPointsRedeemed: true } } },
         },
         painter: {
-          select: { id: true, firstName: true, lastName: true, dni: true, clientProfile: { select: { currentPoints: true, totalPointsEarned: true } } },
+          select: { id: true, firstName: true, lastName: true, dni: true, clientProfile: { select: { currentPoints: true, totalPointsEarned: true, totalPointsRedeemed: true } } },
         },
         createdBy: { select: { firstName: true, lastName: true } },
         purchases: {
@@ -208,6 +208,7 @@ export class CurrentAccountService {
           branch: a.client.branch,
           currentPoints: a.client.clientProfile?.currentPoints ?? 0,
           totalPointsEarned: a.client.clientProfile?.totalPointsEarned ?? 0,
+          totalPointsRedeemed: a.client.clientProfile?.totalPointsRedeemed ?? 0,
         },
         painter: a.painter
           ? {
@@ -216,6 +217,7 @@ export class CurrentAccountService {
               dni: a.painter.dni,
               currentPoints: a.painter.clientProfile?.currentPoints ?? 0,
               totalPointsEarned: a.painter.clientProfile?.totalPointsEarned ?? 0,
+              totalPointsRedeemed: a.painter.clientProfile?.totalPointsRedeemed ?? 0,
               totalPointsFromSales: totalsMap.get(a.painter.id) ?? 0,
             }
           : null,
@@ -240,6 +242,122 @@ export class CurrentAccountService {
           : null,
       })),
       pendingCount: await prisma.currentAccountRevision.count({ where: { status: 'PENDIENTE' } }),
+    };
+  }
+
+  static async getAccountDashboard(accountId: string) {
+    const account = await prisma.currentAccount.findUnique({
+      where: { id: accountId },
+      include: {
+        client: {
+          select: {
+            id: true, firstName: true, lastName: true, dni: true, email: true, phone: true,
+            clientProfile: { select: { currentPoints: true, totalPointsEarned: true, totalPointsRedeemed: true } },
+          },
+        },
+        painter: {
+          select: {
+            id: true, firstName: true, lastName: true, dni: true,
+            clientProfile: { select: { currentPoints: true, totalPointsEarned: true, totalPointsRedeemed: true } },
+          },
+        },
+      },
+    });
+    if (!account) throw new AppError(404, 'Cuenta corriente no encontrada');
+
+    const [purchases, redemptions, statement] = await Promise.all([
+      prisma.purchase.findMany({
+        where: { currentAccountId: account.id },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        include: {
+          branch: { select: { name: true } },
+          cashier: { select: { firstName: true, lastName: true } },
+          items: { include: { product: { select: { name: true, code: true } } } },
+        },
+      }),
+      prisma.redemption.findMany({
+        where: { userId: { in: [account.clientUserId, ...(account.painterUserId ? [account.painterUserId] : [])] } },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        include: {
+          prize: { select: { name: true, pointsCost: true, category: true } },
+          user: { select: { id: true, firstName: true, lastName: true } },
+        },
+      }),
+      prisma.accountStatementImport.findFirst({
+        where: { accountId: account.id, status: 'CONFIRMADO' },
+        orderBy: [{ reportDate: 'desc' }, { confirmedAt: 'desc' }],
+        include: { snapshot: true, movements: { orderBy: { sequence: 'desc' }, take: 100 } },
+      }),
+    ]);
+
+    return {
+      account: {
+        id: account.id,
+        active: account.active,
+        alDia: account.alDia,
+        razonSocial: account.razonSocial,
+        cuit: account.cuit,
+        discountsEnabled: account.discountsEnabled,
+        termsEnabled: account.termsEnabled,
+        otherBenefitsEnabled: account.otherBenefitsEnabled,
+        canRedeemProducts: account.canRedeemProducts,
+        client: {
+          id: account.client.id,
+          name: `${account.client.firstName} ${account.client.lastName}`,
+          dni: account.client.dni,
+          email: account.client.email,
+          phone: account.client.phone,
+          currentPoints: account.client.clientProfile?.currentPoints ?? 0,
+          totalPointsEarned: account.client.clientProfile?.totalPointsEarned ?? 0,
+          totalPointsRedeemed: account.client.clientProfile?.totalPointsRedeemed ?? 0,
+        },
+        painter: account.painter ? {
+          id: account.painter.id,
+          name: `${account.painter.firstName} ${account.painter.lastName}`,
+          dni: account.painter.dni,
+          currentPoints: account.painter.clientProfile?.currentPoints ?? 0,
+          totalPointsEarned: account.painter.clientProfile?.totalPointsEarned ?? 0,
+          totalPointsRedeemed: account.painter.clientProfile?.totalPointsRedeemed ?? 0,
+        } : null,
+      },
+      purchases: purchases.map(purchase => ({
+        id: purchase.id,
+        receiptNumber: purchase.receiptNumber,
+        total: Number(purchase.total),
+        pointsEarned: purchase.pointsEarned,
+        clientPoints: purchase.clientPoints,
+        painterPoints: purchase.painterPoints,
+        status: purchase.status,
+        createdAt: purchase.createdAt,
+        branch: purchase.branch?.name ?? null,
+        cashier: `${purchase.cashier.firstName} ${purchase.cashier.lastName}`,
+        items: purchase.items.map(item => ({
+          name: item.product.name,
+          code: item.product.code,
+          quantity: item.quantity,
+          lineTotal: Number(item.lineTotal),
+        })),
+      })),
+      redemptions: redemptions.map(redemption => ({
+        id: redemption.id,
+        userId: redemption.user.id,
+        userName: `${redemption.user.firstName} ${redemption.user.lastName}`,
+        prizeName: redemption.prize.name,
+        category: redemption.prize.category,
+        pointsSpent: redemption.pointsSpent,
+        status: redemption.status,
+        createdAt: redemption.createdAt,
+        processedAt: redemption.processedAt,
+      })),
+      statement: statement ? {
+        originalName: statement.originalName,
+        reportDate: statement.reportDate,
+        confirmedAt: statement.confirmedAt,
+        snapshot: statement.snapshot,
+        movements: statement.movements,
+      } : null,
     };
   }
 
@@ -587,7 +705,7 @@ export class CurrentAccountService {
     const account = await prisma.currentAccount.findUnique({
       where: { clientUserId: userId },
       select: {
-        id: true, razonSocial: true, cuit: true, active: true,
+        id: true, razonSocial: true, cuit: true, active: true, alDia: true,
         discountsEnabled: true, termsEnabled: true, otherBenefitsEnabled: true, canRedeemProducts: true,
         statementImports: {
           where: { status: 'CONFIRMADO' },
@@ -608,7 +726,7 @@ export class CurrentAccountService {
     const statement = account.statementImports[0] ?? null;
     return {
       account: {
-        id: account.id, razonSocial: account.razonSocial, cuit: account.cuit, active: account.active,
+        id: account.id, razonSocial: account.razonSocial, cuit: account.cuit, active: account.active, alDia: account.alDia,
         discountsEnabled: account.discountsEnabled, termsEnabled: account.termsEnabled,
         otherBenefitsEnabled: account.otherBenefitsEnabled, canRedeemProducts: account.canRedeemProducts,
       },
@@ -617,7 +735,7 @@ export class CurrentAccountService {
         confirmedAt: statement.confirmedAt, snapshot: statement.snapshot,
         movements: statement.movements,
         overdueStatusAvailable: false,
-        overdueStatusMessage: 'El PDF no informa la imputación de recibos a facturas; por eso no se determina automáticamente qué deuda está vencida.',
+        overdueStatusMessage: 'El estado de cuenta no indica qué facturas ya fueron pagadas; por eso no podemos calcular automáticamente el saldo vencido.',
       } : null,
     };
   }

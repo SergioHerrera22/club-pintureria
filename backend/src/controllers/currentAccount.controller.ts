@@ -21,6 +21,15 @@ export const listAccounts = async (req: AuthRequest, res: Response, next: NextFu
   }
 };
 
+export const getAccountDashboard = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user) throw new AppError(401, 'No autenticado');
+    res.json(await CurrentAccountService.getAccountDashboard(req.params.id));
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const createAccount = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) throw new AppError(401, 'No autenticado');

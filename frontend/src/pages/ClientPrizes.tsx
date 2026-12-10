@@ -17,6 +17,7 @@ interface PrizeItem {
   stock: number;
   canAfford: boolean;
   pointsMissing: number;
+  isCurrentAccountOnly?: boolean;
 }
 
 interface NextGoal {
@@ -31,6 +32,8 @@ interface PrizesData {
   currentPoints: number;
   prizes: PrizeItem[];
   nextGoal: NextGoal | null;
+  canRedeem?: boolean;
+  redemptionMessage?: string | null;
 }
 
 export default function ClientPrizes() {
@@ -67,6 +70,10 @@ export default function ClientPrizes() {
 
   const handleRedeem = async () => {
     if (!selected) return;
+    if (data?.canRedeem === false) {
+      setRedeemResult({ ok: false, message: data.redemptionMessage || 'El canje está suspendido para esta cuenta.' });
+      return;
+    }
     if (selected.pointsCost > (data?.currentPoints || 0)) {
       setRedeemResult({ ok: false, message: `Te faltan ${formatNumber(selected.pointsCost - (data?.currentPoints || 0))} puntos para canjear este premio` });
       return;
@@ -94,6 +101,8 @@ export default function ClientPrizes() {
 
   const categories = data ? Array.from(new Set(data.prizes.map(p => p.category))) : [];
   const visiblePrizes = data ? (category ? data.prizes.filter(p => p.category === category) : data.prizes) : [];
+  const generalPrizes = visiblePrizes.filter(prize => !prize.isCurrentAccountOnly);
+  const accountPrizes = visiblePrizes.filter(prize => prize.isCurrentAccountOnly);
   const affordable = data ? data.prizes.filter(p => p.canAfford).length : 0;
 
   if (loading) {
@@ -175,6 +184,8 @@ export default function ClientPrizes() {
           </div>
         )}
 
+        {data?.canRedeem === false && <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{data.redemptionMessage || 'El canje de premios está suspendido para esta cuenta corriente.'}</div>}
+
         {/* Filtro por categoría */}
         {categories.length > 1 && (
           <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
@@ -203,10 +214,19 @@ export default function ClientPrizes() {
             <p className="text-gray-500">Volvé a consultar más tarde.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visiblePrizes.map(prize => (
-              <PrizeCard key={prize.id} prize={prize} currentPoints={data?.currentPoints || 0} onClick={() => setSelected(prize)} />
-            ))}
+          <div className="space-y-7">
+            {generalPrizes.length > 0 && <section>
+              <div className="mb-3"><h2 className="font-semibold text-gray-900">Premios para todos los clientes</h2><p className="text-xs text-gray-500">Estos premios también están disponibles para el pintor designado.</p></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {generalPrizes.map(prize => <PrizeCard key={prize.id} prize={prize} currentPoints={data?.currentPoints || 0} onClick={() => setSelected(prize)} canRedeem={data?.canRedeem !== false} />)}
+              </div>
+            </section>}
+            {accountPrizes.length > 0 && <section>
+              <div className="mb-3"><h2 className="font-semibold text-amber-900">Premios especiales de tu cuenta corriente</h2><p className="text-xs text-gray-500">Exclusivos para vos como titular de la cuenta.</p></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {accountPrizes.map(prize => <PrizeCard key={prize.id} prize={prize} currentPoints={data?.currentPoints || 0} onClick={() => setSelected(prize)} canRedeem={data?.canRedeem !== false} />)}
+              </div>
+            </section>}
           </div>
         )}
       </main>
@@ -308,7 +328,7 @@ export default function ClientPrizes() {
   );
 }
 
-function PrizeCard({ prize, currentPoints, onClick }: { prize: PrizeItem; currentPoints: number; onClick: () => void }) {
+function PrizeCard({ prize, currentPoints, onClick, canRedeem = true }: { prize: PrizeItem; currentPoints: number; onClick: () => void; canRedeem?: boolean }) {
   const progress = Math.min(100, (currentPoints / prize.pointsCost) * 100);
   return (
     <button
@@ -328,10 +348,11 @@ function PrizeCard({ prize, currentPoints, onClick }: { prize: PrizeItem; curren
           prize.canAfford ? 'bg-green-500 text-white' : 'bg-amber-500 text-white'
         )}>
           {prize.canAfford ? <CheckCircle2 className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-          {prize.canAfford ? 'Disponible' : `Faltan ${formatNumber(prize.pointsMissing)}`}
+          {!canRedeem ? 'Canje suspendido' : prize.canAfford ? 'Disponible' : `Faltan ${formatNumber(prize.pointsMissing)}`}
         </span>
       </div>
       <div className="p-3">
+        {prize.isCurrentAccountOnly && <span className="mb-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Exclusivo de tu cuenta corriente</span>}
         <p className="font-semibold text-gray-900 line-clamp-1">{prize.name}</p>
         <p className="text-xs text-gray-500 mb-2">{prize.category}</p>
         <div className="flex items-center justify-between">

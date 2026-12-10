@@ -73,7 +73,7 @@ const typeColors: Record<string, string> = {
   ATENCION_PRIORITARIA: 'bg-red-500',
 };
 
-export default function Benefits() {
+export default function Benefits({ currentAccountsOnly = false }: { currentAccountsOnly?: boolean } = {}) {
   const { toast } = useToast();
   const [benefits, setBenefits] = useState<Benefit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,7 +95,7 @@ export default function Benefits() {
       isActive: true,
       startDate: '',
       endDate: '',
-      autoApply: false, isCurrentAccountOnly: false, stackable: false, priority: 0,
+      autoApply: false, isCurrentAccountOnly: currentAccountsOnly, stackable: false, priority: 0,
       applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '',
     },
   });
@@ -103,7 +103,7 @@ export default function Benefits() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await api.get<{ benefits: Benefit[]; pagination: any }>('/benefits?limit=100');
+      const res = await api.get<{ benefits: Benefit[]; pagination: any }>(`/benefits?limit=100${currentAccountsOnly ? '&isCurrentAccountOnly=true' : ''}`);
       setBenefits(res.data.benefits);
     } catch {
       // Error loading data
@@ -114,13 +114,14 @@ export default function Benefits() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [currentAccountsOnly]);
 
   const handleSubmit = async (data: BenefitForm) => {
     setSaving(true);
     try {
       const payload = {
         ...data,
+        isCurrentAccountOnly: currentAccountsOnly || data.isCurrentAccountOnly,
         imageUrl: data.imageUrl || undefined,
         startDate: data.startDate ? new Date(data.startDate) : undefined,
         endDate: data.endDate ? new Date(data.endDate) : undefined,
@@ -137,7 +138,7 @@ export default function Benefits() {
       }
       setShowModal(false);
       setEditingBenefit(null);
-      form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false, isCurrentAccountOnly: false, stackable: false, priority: 0, applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '' });
+      form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false, isCurrentAccountOnly: currentAccountsOnly, stackable: false, priority: 0, applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '' });
       fetchData();
     } catch (err: any) {
       toast('error', err.response?.data?.error || 'Error al guardar');
@@ -170,7 +171,7 @@ export default function Benefits() {
       isActive: benefit.isActive,
       startDate: benefit.startDate ? benefit.startDate.split('T')[0] : '',
       endDate: benefit.endDate ? benefit.endDate.split('T')[0] : '',
-      autoApply: benefit.autoApply, isCurrentAccountOnly: benefit.isCurrentAccountOnly ?? false,
+      autoApply: benefit.autoApply, isCurrentAccountOnly: currentAccountsOnly || (benefit.isCurrentAccountOnly ?? false),
       minimumPurchase: benefit.minimumPurchase ?? undefined, maximumDiscount: benefit.maximumDiscount ?? undefined,
       paymentTermDays: benefit.paymentTermDays ?? undefined, applicableCategoriesText: (benefit.applicableCategories ?? []).join(', '),
       applicableBrandsText: (benefit.applicableBrands ?? []).join(', '), applicableProductsText: (benefit.applicableProducts ?? []).join(', '),
@@ -182,7 +183,7 @@ export default function Benefits() {
 
   const openCreate = () => {
     setEditingBenefit(null);
-    form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false, isCurrentAccountOnly: false, stackable: false, priority: 0, applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '' });
+    form.reset({ name: '', description: '', imageUrl: '', type: 'DESCUENTO_PORCENTUAL' as const, value: 0, isActive: true, startDate: '', endDate: '', autoApply: false, isCurrentAccountOnly: currentAccountsOnly, stackable: false, priority: 0, applicableCategoriesText: '', applicableBrandsText: '', applicableProductsText: '', applicableClientIdsText: '' });
     setShowModal(true);
   };
 
@@ -198,8 +199,8 @@ export default function Benefits() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Beneficios</h1>
-          <p className="text-gray-500">Gestión de beneficios para clientes</p>
+          <h1 className="text-2xl font-bold text-gray-900">{currentAccountsOnly ? 'Beneficios para cuentas corrientes' : 'Beneficios'}</h1>
+          <p className="text-gray-500">{currentAccountsOnly ? 'Creá y editá descuentos, plazos y ventajas exclusivas para titulares de cuentas corrientes.' : 'Gestión de beneficios para clientes'}</p>
         </div>
         <button onClick={openCreate} className="btn-primary">
           <Plus className="w-4 h-4 mr-2" />
@@ -353,7 +354,7 @@ export default function Benefits() {
                 {form.formState.errors.value && <p className="text-sm text-red-600 mt-1">{form.formState.errors.value.message}</p>}
               </div>
               <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-3">
-                <label className="flex items-center gap-2 text-sm font-medium text-blue-900"><input type="checkbox" {...form.register('isCurrentAccountOnly')} /> Exclusivo para cuentas corrientes</label>
+                {!currentAccountsOnly && <label className="flex items-center gap-2 text-sm font-medium text-blue-900"><input type="checkbox" {...form.register('isCurrentAccountOnly')} /> Exclusivo para cuentas corrientes</label>}
                 <p className="text-xs text-blue-800">Se valida en el servidor al registrar ventas de clientes con cuenta activa.</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div><label className="label">Compra mínima ($)</label><input type="number" min="0" step="0.01" {...form.register('minimumPurchase', { valueAsNumber: true })} className="input" /></div>

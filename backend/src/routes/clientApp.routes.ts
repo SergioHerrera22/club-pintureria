@@ -36,6 +36,7 @@ router.get('/home', async (req, res, next) => {
     }
 
     const profile = client.clientProfile;
+    const currentAccountForBenefits = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true } });
 
     // Todas las consultas son lecturas independientes: se ejecutan en
     // paralelo para evitar sumar la latencia de red de la base de datos
@@ -85,7 +86,7 @@ router.get('/home', async (req, res, next) => {
       }),
 
       // Beneficios disponibles
-      BenefitService.getActiveBenefits(),
+      BenefitService.getActiveBenefits(!!currentAccountForBenefits?.active),
     ]);
 
     res.json({
@@ -161,6 +162,7 @@ router.get('/home', async (req, res, next) => {
         type: b.type,
         value: b.value,
         autoApply: b.autoApply,
+        isCurrentAccountOnly: b.isCurrentAccountOnly,
         endDate: b.endDate,
       })),
     });
@@ -449,10 +451,16 @@ router.get('/prizes', async (req, res, next) => {
 
     if (!client?.clientProfile) throw new AppError(404, 'Perfil no encontrado');
     const currentPoints = client.clientProfile.currentPoints;
+    const currentAccount = await prisma.currentAccount.findUnique({
+      where: { clientUserId: user.id },
+      select: { active: true, canRedeemProducts: true },
+    });
+    const canRedeem = !(currentAccount?.active && !currentAccount.canRedeemProducts);
 
     const now = new Date();
     const prizes = await prisma.prize.findMany({
       where: {
+        isCurrentAccountOnly: currentAccount?.active ? undefined : false,
         isActive: true,
         status: 'DISPONIBLE',
         stock: { gt: 0 },
@@ -466,6 +474,8 @@ router.get('/prizes', async (req, res, next) => {
 
     res.json({
       currentPoints,
+      canRedeem,
+      redemptionMessage: canRedeem ? null : 'El canje de premios está suspendido para esta cuenta corriente. Consultá con administración.',
       prizes: prizes.map(p => ({
         id: p.id,
         code: p.code,
@@ -475,7 +485,8 @@ router.get('/prizes', async (req, res, next) => {
         pointsCost: p.pointsCost,
         category: p.category,
         stock: p.stock,
-        canAfford: p.pointsCost <= currentPoints,
+        isCurrentAccountOnly: p.isCurrentAccountOnly,
+        canAfford: p.pointsCost <= currentPoints && canRedeem,
         pointsMissing: Math.max(0, p.pointsCost - currentPoints),
       })),
       // Premio más cercano que aún no puede canjear
@@ -502,9 +513,20 @@ router.post('/prizes/redeem', async (req, res, next) => {
     });
     if (!client?.clientProfile) throw new AppError(404, 'Perfil no encontrado');
 
+    const currentAccount = await prisma.currentAccount.findUnique({
+      where: { clientUserId: user.id },
+      select: { active: true, canRedeemProducts: true },
+    });
+    if (currentAccount?.active && !currentAccount.canRedeemProducts) {
+      throw new AppError(403, 'El canje de premios está suspendido para esta cuenta corriente. Consultá con administración.');
+    }
+
     const prize = await prisma.prize.findUnique({ where: { id: prizeId } });
     if (!prize) throw new AppError(404, 'Premio no encontrado');
     if (!prize.isActive || prize.status !== 'DISPONIBLE') throw new AppError(400, 'Premio no disponible');
+    if (prize.isCurrentAccountOnly && !currentAccount?.active) {
+      throw new AppError(403, 'Este premio es exclusivo para titulares de cuentas corrientes activas.');
+    }
     if (prize.stock <= 0) throw new AppError(400, 'Premio sin stock');
 
     const now = new Date();

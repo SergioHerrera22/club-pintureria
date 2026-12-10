@@ -1,0 +1,2 @@
+ALTER TABLE "Prize"
+ADD COLUMN "isCurrentAccountOnly" BOOLEAN NOT NULL DEFAULT false;

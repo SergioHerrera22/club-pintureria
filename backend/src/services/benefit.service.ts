@@ -2,12 +2,13 @@ import { prisma } from '../config/prisma';
 import { BenefitType } from '@prisma/client';
 
 export class BenefitService {
-  static async getActiveBenefits() {
+  static async getActiveBenefits(includeCurrentAccountOnly = false) {
     const now = new Date();
 
     return prisma.benefit.findMany({
       where: {
         isActive: true,
+        isCurrentAccountOnly: includeCurrentAccountOnly ? undefined : false,
         OR: [
           { startDate: null },
           { startDate: { lte: now } },
@@ -23,15 +24,17 @@ export class BenefitService {
   static async getAllBenefits(filters: {
     type?: BenefitType;
     isActive?: boolean;
+    isCurrentAccountOnly?: boolean;
     page?: number;
     limit?: number;
   }) {
-    const { type, isActive, page = 1, limit = 20 } = filters;
+    const { type, isActive, isCurrentAccountOnly, page = 1, limit = 20 } = filters;
 
     const where: any = {};
 
     if (type) where.type = type;
     if (isActive !== undefined) where.isActive = isActive;
+    if (isCurrentAccountOnly !== undefined) where.isCurrentAccountOnly = isCurrentAccountOnly;
 
     const [benefits, total] = await Promise.all([
       prisma.benefit.findMany({
