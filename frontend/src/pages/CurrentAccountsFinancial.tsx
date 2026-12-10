@@ -122,7 +122,7 @@ export default function CurrentAccountsFinancial() {
 
   const totalBalance = statements.reduce((sum, row) => sum + Number(row.snapshot?.closingBalance || 0), 0);
   const activeAccounts = accounts.filter(account => account.active).length;
-  const accountsOnTime = accounts.filter(account => account.alDia).length;
+  const accountsOnTime = accounts.filter(account => account.alDia && !account.overdueReview?.thresholdExceeded).length;
   const totalPoints = accounts.reduce((sum, account) => sum + account.client.totalPointsEarned, 0);
   const totalPainterPoints = accounts.reduce((sum, account) => sum + (account.painter?.totalPointsEarned ?? 0), 0);
   const totalRedeemed = accounts.reduce((sum, account) => sum + account.client.totalPointsRedeemed, 0);
