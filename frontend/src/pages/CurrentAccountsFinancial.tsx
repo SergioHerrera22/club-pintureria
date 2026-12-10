@@ -229,11 +229,13 @@ export default function CurrentAccountsFinancial() {
                   <div><p className="font-medium text-gray-900">Comprobante {purchase.receiptNumber}</p><p className="text-xs text-gray-500">{date(purchase.createdAt)} · {purchase.branch || 'Sucursal no informada'} · Caja: {purchase.cashier}</p></div>
                   <div className="text-right"><p className="font-semibold">{money(purchase.total)}</p><p className={`text-xs ${purchase.status === 'COMPLETADA' ? 'text-green-700' : 'text-gray-500'}`}>{purchase.status === 'COMPLETADA' ? 'Completada' : purchase.status}</p></div>
                 </summary>
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-lg bg-primary-50 p-2 text-sm"><p className="text-xs text-primary-700">Puntos del titular</p><p className="font-bold text-primary-900">+{formatNumber(purchase.clientPoints)}</p></div>
-                  <div className="rounded-lg bg-purple-50 p-2 text-sm"><p className="text-xs text-purple-700">Puntos del pintor</p><p className="font-bold text-purple-900">+{formatNumber(purchase.painterPoints)}</p></div>
-                  <div className="rounded-lg bg-gray-50 p-2 text-sm"><p className="text-xs text-gray-500">Puntos de la compra</p><p className="font-bold">+{formatNumber(purchase.pointsEarned)}</p></div>
-                </div>
+                {purchase.status === 'COMPLETADA' ? (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    <div className="rounded-lg bg-primary-50 p-2 text-sm"><p className="text-xs text-primary-700">Puntos del titular</p><p className="font-bold text-primary-900">+{formatNumber(purchase.clientPoints)}</p></div>
+                    <div className="rounded-lg bg-purple-50 p-2 text-sm"><p className="text-xs text-purple-700">Puntos del pintor</p><p className="font-bold text-purple-900">+{formatNumber(purchase.painterPoints)}</p></div>
+                    <div className="rounded-lg bg-gray-50 p-2 text-sm"><p className="text-xs text-gray-500">Puntos de la compra</p><p className="font-bold">+{formatNumber(purchase.pointsEarned)}</p></div>
+                  </div>
+                ) : <p className="mt-3 rounded-lg bg-gray-50 p-2 text-xs text-gray-500">Esta venta no figura como completada; sus puntos no se muestran como acreditados.</p>}
                 {purchase.items.length > 0 && <div className="mt-3 space-y-1">{purchase.items.map((item,index) => <div key={index} className="flex justify-between gap-3 text-xs text-gray-600"><span>{item.quantity} × {item.name} <span className="text-gray-400">({item.code})</span></span><span>{money(item.lineTotal)}</span></div>)}</div>}
               </details>)}</div>}
             </section>
