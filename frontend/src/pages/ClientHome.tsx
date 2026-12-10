@@ -10,6 +10,7 @@ import {
 import { useAuthStore } from '../stores/authStore';
 import ClientHeader from '../components/ClientHeader';
 import PromotionCarousel from '../components/PromotionCarousel';
+import AnnouncementsPanel from '../components/AnnouncementsPanel';
 
 interface HomeData {
   client: {
@@ -261,6 +262,8 @@ export default function ClientHome() {
             </div>
           </div>
         </div>
+
+        <AnnouncementsPanel />
 
         {currentAccount?.account?.active && (
           <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
