@@ -647,6 +647,21 @@ enum CampaignDeliveryStatus {
 
 /// Registro de una campaña de WhatsApp. Permite retomarla desde donde quedó
 /// sin reenviar a los destinatarios que ya fueron marcados como enviados.
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  message     String
+  imageUrl    String?
+  audience    String   @default("TODOS")
+  isActive    Boolean  @default(true)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, publishedAt])
+  @@index([audience, isActive, publishedAt])
+}
+
 model Campaign {
   id          String            @id @default(cuid())
   /// Primeros caracteres del mensaje, para identificarla en el historial
