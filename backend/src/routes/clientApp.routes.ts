@@ -36,6 +36,7 @@ router.get('/home', async (req, res, next) => {
     }
 
     const profile = client.clientProfile;
+    const currentAccountForBenefits = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true } });
 
     // Todas las consultas son lecturas independientes: se ejecutan en
     // paralelo para evitar sumar la latencia de red de la base de datos
@@ -85,7 +86,7 @@ router.get('/home', async (req, res, next) => {
       }),
 
       // Beneficios disponibles
-      BenefitService.getActiveBenefits(),
+      BenefitService.getActiveBenefits(!!currentAccountForBenefits?.active),
     ]);
 
     res.json({
