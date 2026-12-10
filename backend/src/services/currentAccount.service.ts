@@ -735,7 +735,7 @@ export class CurrentAccountService {
         confirmedAt: statement.confirmedAt, snapshot: statement.snapshot,
         movements: statement.movements,
         overdueStatusAvailable: false,
-        overdueStatusMessage: 'El PDF no informa la imputación de recibos a facturas; por eso no se determina automáticamente qué deuda está vencida.',
+        overdueStatusMessage: 'El estado de cuenta no indica qué facturas ya fueron pagadas; por eso no podemos calcular automáticamente el saldo vencido.',
       } : null,
     };
   }
