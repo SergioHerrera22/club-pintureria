@@ -4,20 +4,12 @@ import api from '../lib/api';
 import { cn, formatNumber, formatCurrency, formatDateTime } from '../lib/utils';
 import {
   Award, Zap, Sparkles, Gift, TrendingUp,
-  Ticket, CreditCard, Trophy, AlertTriangle, ChevronRight, Target,
+  Ticket, CreditCard, Trophy, AlertTriangle, ChevronRight,
   Shield, Crown, Crown as CrownIcon, Heart
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import ClientHeader from '../components/ClientHeader';
 import PromotionCarousel from '../components/PromotionCarousel';
-
-interface NextGoal {
-  id: string;
-  name: string;
-  imageUrl?: string;
-  pointsCost: number;
-  pointsMissing: number;
-}
 
 interface HomeData {
   client: {
@@ -159,7 +151,6 @@ export default function ClientHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [prizesAvailable, setPrizesAvailable] = useState(0);
-  const [nextGoal, setNextGoal] = useState<NextGoal | null>(null);
   const [currentAccount, setCurrentAccount] = useState<any>(null);
 
   useEffect(() => {
@@ -191,7 +182,6 @@ export default function ClientHome() {
       try {
         const response = await api.get('/client/prizes');
         setPrizesAvailable(response.data.prizes.filter((p: any) => p.canAfford).length);
-        setNextGoal(response.data.nextGoal);
       } catch {
         // No bloquea el home
       }
@@ -324,30 +314,6 @@ export default function ClientHome() {
               </div>
             </div>
           </section>
-        )}
-
-        {/* Próximo objetivo de canje */}
-        {nextGoal && (
-          <button
-            onClick={() => navigate('/app/prizes')}
-            className="block w-full text-left mb-6 p-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white transition-transform hover:-translate-y-0.5"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-white/20 rounded-xl">
-                  <Target className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs opacity-90">Próximo objetivo</p>
-                  <p className="font-semibold">{nextGoal.name}</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-xs opacity-90">Te faltan</p>
-                <p className="font-bold">{formatNumber(nextGoal.pointsMissing)} pts</p>
-              </div>
-            </div>
-          </button>
         )}
 
         {/* Stats Row */}
