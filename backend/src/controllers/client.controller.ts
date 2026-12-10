@@ -244,12 +244,19 @@ export const listClients = async (req: AuthRequest, res: Response, next: NextFun
     }
 
     if (search) {
-      const searchStr = search as string;
-      where.OR = [
-        { firstName: { contains: searchStr, mode: 'insensitive' } },
-        { lastName: { contains: searchStr, mode: 'insensitive' } },
-        { dni: { contains: searchStr, mode: 'insensitive' } },
-        { email: { contains: searchStr, mode: 'insensitive' } },
+      const searchTerms = String(search).trim().split(/\s+/).filter(Boolean);
+      // AND por palabra + OR entre campos: permite buscar "Juan Pérez" sin
+      // reemplazar el OR de sucursal que limita los resultados del personal.
+      where.AND = [
+        ...(where.AND ? (Array.isArray(where.AND) ? where.AND : [where.AND]) : []),
+        ...searchTerms.map(term => ({
+          OR: [
+            { firstName: { contains: term, mode: 'insensitive' as const } },
+            { lastName: { contains: term, mode: 'insensitive' as const } },
+            { dni: { contains: term } },
+            { email: { contains: term, mode: 'insensitive' as const } },
+          ],
+        })),
       ];
     }
 
