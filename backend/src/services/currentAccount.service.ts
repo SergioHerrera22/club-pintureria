@@ -118,6 +118,90 @@ export class CurrentAccountService {
     return { id: found.id, firstName: found.firstName, lastName: found.lastName, dni: found.dni, branchId: found.branchId };
   }
 
+  static async getOverdueReviews(accountIds: string[]) {
+    const thresholdDays = await SystemConfigService.getCurrentAccountOverdueDays();
+    const uniqueIds = [...new Set(accountIds)];
+    const reviews = new Map<string, {
+      needed: boolean;
+      thresholdDays: number;
+      thresholdExceeded: boolean;
+      reportDate: Date | null;
+      documents: Array<{ id: string; documentType: string; documentNumber: string | null; dueDate: Date; amount: number; daysOverdue: number }>;
+      thresholdDocuments: Array<{ id: string; documentType: string; documentNumber: string | null; dueDate: Date; amount: number; daysOverdue: number }>;
+      positiveBalance: boolean;
+      disclaimer: string;
+    }>();
+    if (uniqueIds.length === 0) return reviews;
+
+    const statements = await prisma.accountStatementImport.findMany({
+      where: { accountId: { in: uniqueIds }, status: 'CONFIRMADO', isHistorical: false, reportDate: { not: null } },
+      orderBy: [{ accountId: 'asc' }, { reportDate: 'desc' }, { confirmedAt: 'desc' }],
+      select: {
+        id: true,
+        accountId: true,
+        reportDate: true,
+        snapshot: { select: { closingBalance: true } },
+      },
+    });
+    const latestByAccount = new Map<string, (typeof statements)[number]>();
+    for (const statement of statements) {
+      if (!latestByAccount.has(statement.accountId)) latestByAccount.set(statement.accountId, statement);
+    }
+
+    const latestStatements = [...latestByAccount.values()];
+    const latestImportIds = latestStatements.map(statement => statement.id);
+    const movements = latestImportIds.length > 0
+      ? await prisma.accountStatementMovement.findMany({
+          where: { importId: { in: latestImportIds }, dueDate: { not: null }, debit: { gt: 0 } },
+          orderBy: { dueDate: 'asc' },
+          select: { id: true, importId: true, documentType: true, documentNumber: true, dueDate: true, debit: true },
+        })
+      : [];
+    const movementsByImport = new Map<string, typeof movements>();
+    for (const movement of movements) {
+      const list = movementsByImport.get(movement.importId) ?? [];
+      list.push(movement);
+      movementsByImport.set(movement.importId, list);
+    }
+
+    const today = new Date();
+    const startTodayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    for (const accountId of uniqueIds) {
+      const latest = latestByAccount.get(accountId);
+      const documents = (latest ? movementsByImport.get(latest.id) ?? [] : []).map(movement => {
+        const due = movement.dueDate!;
+        const dueDayUtc = Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate());
+        const daysOverdue = Math.max(0, Math.floor((startTodayUtc - dueDayUtc) / 86400000));
+        return {
+          id: movement.id,
+          documentType: movement.documentType,
+          documentNumber: movement.documentNumber,
+          dueDate: due,
+          amount: Number(movement.debit),
+          daysOverdue,
+        };
+      }).filter(document => document.daysOverdue > 0);
+      const thresholdDocuments = documents.filter(document => document.daysOverdue >= thresholdDays);
+      const positiveBalance = Number(latest?.snapshot?.closingBalance ?? 0) > 0;
+      reviews.set(accountId, {
+        needed: documents.length > 0,
+        thresholdDays,
+        thresholdExceeded: thresholdDays > 0 && positiveBalance && thresholdDocuments.length > 0,
+        reportDate: latest?.reportDate ?? null,
+        documents,
+        thresholdDocuments,
+        positiveBalance,
+        disclaimer: 'Los vencimientos se detectan en el último estado de cuenta confirmado. El saldo final deudor se usa como condición adicional; los recibos no se imputan automáticamente a cada factura.',
+      });
+    }
+    return reviews;
+  }
+
+  static async getOverdueReview(accountId: string) {
+    const reviews = await this.getOverdueReviews([accountId]);
+    return reviews.get(accountId)!;
+  }
+
   private static async getAccountOrThrow(accountId: string) {
     const account = await prisma.currentAccount.findUnique({
       where: { id: accountId },
@@ -184,10 +268,12 @@ export class CurrentAccountService {
         })
       : [];
     const totalsMap = new Map(painterTotals.map(t => [t.painterId, t._sum.painterPoints ?? 0]));
+    const overdueReviews = await this.getOverdueReviews(accounts.map(account => account.id));
 
     return {
-      accounts: accounts.map(a => ({
+      accounts: await Promise.all(accounts.map(async a => ({
         id: a.id,
+        overdueReview: overdueReviews.get(a.id)!,
         active: a.active,
         alDia: a.alDia,
         discountsEnabled: a.discountsEnabled,
@@ -240,7 +326,7 @@ export class CurrentAccountService {
               requestedByName: `${a.editRequests[0].requestedBy.firstName} ${a.editRequests[0].requestedBy.lastName}`,
             }
           : null,
-      })),
+      }))),
       pendingCount: await prisma.currentAccountRevision.count({ where: { status: 'PENDIENTE' } }),
     };
   }
@@ -264,6 +350,7 @@ export class CurrentAccountService {
       },
     });
     if (!account) throw new AppError(404, 'Cuenta corriente no encontrada');
+    const overdueReview = await this.getOverdueReview(account.id);
 
     const [purchases, redemptions, statement] = await Promise.all([
       prisma.purchase.findMany({
@@ -293,6 +380,7 @@ export class CurrentAccountService {
     ]);
 
     return {
+      overdueReview,
       account: {
         id: account.id,
         active: account.active,
@@ -471,8 +559,47 @@ export class CurrentAccountService {
     return updated;
   }
 
-  static async adminUpdate(accountId: string, changes: RequestEditDTO) {
-    return this.applyChanges(accountId, changes);
+  static async adminUpdate(accountId: string, changes: RequestEditDTO, admin: UserBrief) {
+    const account = await this.getAccountOrThrow(accountId);
+    const updated = await this.applyChanges(accountId, changes);
+    const decisionFields = ['alDia', 'canRedeemProducts', 'discountsEnabled', 'termsEnabled', 'otherBenefitsEnabled'] as const;
+    const changedDecisions = decisionFields.filter(field => typeof changes[field] === 'boolean');
+    if (changedDecisions.length > 0) {
+      const labels: string[] = [];
+      if (typeof changes.alDia === 'boolean') labels.push('Estado: ' + (changes.alDia ? 'Al día' : 'No al día'));
+      if (typeof changes.canRedeemProducts === 'boolean') labels.push('Canjes: ' + (changes.canRedeemProducts ? 'habilitados' : 'deshabilitados'));
+      if (typeof changes.discountsEnabled === 'boolean') labels.push('Descuentos: ' + (changes.discountsEnabled ? 'habilitados' : 'deshabilitados'));
+      if (typeof changes.termsEnabled === 'boolean') labels.push('Plazos de pago: ' + (changes.termsEnabled ? 'habilitados' : 'deshabilitados'));
+      if (typeof changes.otherBenefitsEnabled === 'boolean') labels.push('Otros beneficios: ' + (changes.otherBenefitsEnabled ? 'habilitados' : 'deshabilitados'));
+      const reviewedAt = new Date();
+      try {
+        await prisma.notification.create({
+          data: {
+            userId: account.clientUserId,
+            type: 'CURRENT_ACCOUNT_BENEFITS_REVIEWED',
+            title: 'Se revisó tu cuenta corriente',
+            message: 'El administrador ' + admin.firstName + ' ' + admin.lastName + ' revisó tu cuenta el ' +
+              reviewedAt.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + '. ' + labels.join('. ') + '.',
+            metadata: {
+              accountId,
+              reviewedById: admin.id,
+              reviewedByName: admin.firstName + ' ' + admin.lastName,
+              reviewedAt: reviewedAt.toISOString(),
+              decisions: {
+                ...(typeof changes.alDia === 'boolean' ? { alDia: changes.alDia } : {}),
+                ...(typeof changes.canRedeemProducts === 'boolean' ? { canRedeemProducts: changes.canRedeemProducts } : {}),
+                ...(typeof changes.discountsEnabled === 'boolean' ? { discountsEnabled: changes.discountsEnabled } : {}),
+                ...(typeof changes.termsEnabled === 'boolean' ? { termsEnabled: changes.termsEnabled } : {}),
+                ...(typeof changes.otherBenefitsEnabled === 'boolean' ? { otherBenefitsEnabled: changes.otherBenefitsEnabled } : {}),
+              },
+            },
+          },
+        });
+      } catch (error) {
+        console.error('No se pudo registrar la notificación de revisión de cuenta corriente:', error);
+      }
+    }
+    return updated;
   }
 
   /* ------------------------------------------------------------------ */
@@ -716,6 +843,15 @@ export class CurrentAccountService {
         canRedeemProducts: true,
       },
     });
-    return account ? { account } : null;
+    if (!account) return null;
+
+    const overdueReview = await this.getOverdueReview(account.id);
+    return {
+      account: {
+        ...account,
+        effectiveCanRedeemProducts: account.canRedeemProducts && !overdueReview.thresholdExceeded,
+      },
+      overdueReview,
+    };
   }
 }

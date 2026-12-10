@@ -26,6 +26,7 @@ const valueSchemas: Record<string, z.ZodTypeAny> = {
   support_email: z.object({ email: z.string().email() }),
   support_phone: z.object({ phone: z.string().min(1) }),
   whatsapp_templates: whatsappTemplatesSchema,
+  current_account_overdue_days: z.object({ days: z.union([z.literal(30), z.literal(60)]) }),
 };
 
 export const getSystemConfigs = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -132,6 +133,11 @@ export const initializeDefaultConfigs = async (req: AuthRequest, res: Response, 
         key: 'redemption_min_points',
         value: { points: 100 },
         description: 'Mínimo de puntos en saldo para poder canjear premios (0 = sin mínimo)',
+      },
+      {
+        key: 'current_account_overdue_days',
+        value: { days: 30 },
+        description: 'Días de vencimiento que suspenden automáticamente los canjes de cuentas corrientes con saldo final deudor (30 o 60).',
       },
       {
         key: 'company_name',

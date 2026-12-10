@@ -2,7 +2,6 @@
 import { Link } from 'react-router-dom';
 import api from '../lib/api';
 import Benefits from './Benefits';
-import Prizes from './Prizes';
 import { useAuthStore } from '../stores/authStore';
 import { cn, formatNumber, formatDateTime } from '../lib/utils';
 import { useToast } from '../components/Toast';
@@ -23,6 +22,7 @@ interface AccountPainter {
 interface Account {
   id: string;
   active: boolean;
+  overdueReview?: { thresholdDays: number; thresholdExceeded: boolean; thresholdDocuments: Array<{ id: string; daysOverdue: number }> };
   alDia: boolean;
   discountsEnabled: boolean;
   termsEnabled: boolean;
@@ -227,7 +227,7 @@ function EditModal({
                 <span>Cuenta al día</span>
                 <input type="checkbox" checked={alDia} onChange={(e) => setAlDia(e.target.checked)} />
               </label>
-              <p className="text-xs text-gray-500">Cambiar este estado no suspende beneficios automáticamente.</p>
+              <p className="text-xs text-gray-500">El plazo de facturas vencidas también puede suspender automáticamente los canjes, aunque esta opción esté activada.</p>
               <label className="flex items-center justify-between gap-3 text-sm"><span>Descuentos</span><input type="checkbox" checked={discountsEnabled} onChange={(e) => setDiscountsEnabled(e.target.checked)} /></label>
               <label className="flex items-center justify-between gap-3 text-sm"><span>Plazos / financiación</span><input type="checkbox" checked={termsEnabled} onChange={(e) => setTermsEnabled(e.target.checked)} /></label>
               <label className="flex items-center justify-between gap-3 text-sm"><span>Otros beneficios</span><input type="checkbox" checked={otherBenefitsEnabled} onChange={(e) => setOtherBenefitsEnabled(e.target.checked)} /></label>
@@ -278,6 +278,10 @@ function EditModal({
 function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { toast } = useToast();
   const [clientDni, setClientDni] = useState('');
+  const [clientSearch, setClientSearch] = useState('');
+  const [clientMatches, setClientMatches] = useState<Array<{ id: string; firstName: string; lastName: string; dni: string }>>([]);
+  const [searchingClient, setSearchingClient] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<{ id: string; firstName: string; lastName: string; dni: string } | null>(null);
   const [painterDni, setPainterDni] = useState('');
   const [cuit, setCuit] = useState('');
   const [razonSocial, setRazonSocial] = useState('');
@@ -286,9 +290,32 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (selectedClient || clientSearch.trim().length < 2) {
+      setClientMatches([]);
+      setSearchingClient(false);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      setSearchingClient(true);
+      try {
+        const response = await api.get('/clients', { params: { search: clientSearch.trim(), page: 1, limit: 8 } });
+        setClientMatches((response.data.clients || []).map((client: any) => ({
+          id: client.id, firstName: client.firstName, lastName: client.lastName, dni: client.dni,
+        })));
+      } catch {
+        setClientMatches([]);
+      } finally {
+        setSearchingClient(false);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [clientSearch, selectedClient]);
+
   const submit = async () => {
     setError('');
     const clientDigits = clientDni.replace(/\D/g, '');
+    if (!selectedClient) { setError('Buscá y seleccioná la razón social o el nombre del cliente'); return; }
     const painterDigits = painterDni.replace(/\D/g, '');
     if (clientDigits.length < 5 || clientDigits.length > 11) { setError('DNI del cliente inválido'); return; }
     if (painterDigits.length < 5 || painterDigits.length > 11) { setError('DNI del pintor inválido'); return; }
@@ -324,16 +351,44 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
         </p>
 
         <div className="mt-4 space-y-4">
-          <div>
-            <label className="label">DNI del cliente *</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={clientDni}
-              onChange={(e) => setClientDni(e.target.value)}
-              className="input"
-              placeholder="DNI del cliente con cuenta corriente"
-            />
+          <div className="relative">
+            <label className="label">Razón social o nombre del cliente *</label>
+            {selectedClient ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium text-green-900">{selectedClient.firstName} {selectedClient.lastName}</p>
+                  <p className="text-xs text-green-700">DNI {selectedClient.dni}</p>
+                </div>
+                <button type="button" onClick={() => { setSelectedClient(null); setClientDni(''); setClientSearch(''); }} className="text-xs text-green-800 underline">Cambiar</button>
+              </div>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  value={clientSearch}
+                  onChange={(e) => { setClientSearch(e.target.value); setClientDni(''); }}
+                  className="input"
+                  placeholder="Escribí la razón social o el nombre"
+                />
+                {clientMatches.length > 0 && (
+                  <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                    {clientMatches.map((client) => (
+                      <button key={client.id} type="button" onClick={() => {
+                        setSelectedClient(client);
+                        setClientDni(client.dni);
+                        setRazonSocial(client.firstName + ' ' + client.lastName);
+                        setClientSearch('');
+                        setClientMatches([]);
+                      }} className="block w-full border-b border-gray-100 px-3 py-2 text-left hover:bg-primary-50">
+                        <span className="block text-sm font-medium text-gray-900">{client.firstName} {client.lastName}</span>
+                        <span className="block text-xs text-gray-500">DNI {client.dni}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {clientSearch.trim().length >= 2 && clientMatches.length === 0 && <p className="mt-1 text-xs text-gray-500">{searchingClient ? 'Buscando clientes…' : 'No encontramos coincidencias. Probá con otro nombre o apellido.'}</p>}
+              </>
+            )}
           </div>
           <div>
             <label className="label">DNI del pintor *</label>
@@ -358,13 +413,13 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
             <p className="text-xs text-gray-400 mt-1">Formato: XX-XXXXXXX-X</p>
           </div>
           <div>
-            <label className="label">Razón social</label>
+            <label className="label">Razón social o nombre de la cuenta</label>
             <input
               type="text"
               value={razonSocial}
               onChange={(e) => setRazonSocial(e.target.value)}
               className="input"
-              placeholder="Nombre comercial de la empresa"
+              placeholder="Razón social o nombre comercial"
             />
           </div>
           <div>
@@ -480,7 +535,7 @@ export default function CurrentAccounts() {
   const { user } = useAuthStore();
   const { toast } = useToast();
   const isAdmin = user?.role === 'ADMIN';
-  const [tab, setTab] = useState<'ACCOUNTS' | 'REQUESTS' | 'BENEFITS' | 'PRIZES'>('ACCOUNTS');
+  const [tab, setTab] = useState<'ACCOUNTS' | 'REQUESTS' | 'BENEFITS'>('ACCOUNTS');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [revisions, setRevisions] = useState<AccountRevision[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
@@ -490,6 +545,31 @@ export default function CurrentAccounts() {
   const [editTarget, setEditTarget] = useState<{ account: Account; mode: 'admin' | 'request' } | null>(null);
   const [reviewTarget, setReviewTarget] = useState<{ revision: AccountRevision; action: 'approve' | 'reject' } | null>(null);
   const [search, setSearch] = useState('');
+  const [overdueDays, setOverdueDays] = useState<'30' | '60'>('30');
+  const [savingOverdueDays, setSavingOverdueDays] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    api.get('/system-config/current_account_overdue_days')
+      .then(response => setOverdueDays(Number(response.data.value?.days) === 60 ? '60' : '30'))
+      .catch(() => setOverdueDays('30'));
+  }, [isAdmin]);
+
+  const saveOverdueDays = async () => {
+    setSavingOverdueDays(true);
+    try {
+      await api.put('/system-config/current_account_overdue_days', {
+        value: { days: Number(overdueDays) },
+        description: 'Días de vencimiento que suspenden automáticamente los canjes de cuentas corrientes con saldo final deudor.',
+      });
+      toast('success', 'Plazo de vencimiento actualizado');
+      await load();
+    } catch (err: any) {
+      toast('error', err.response?.data?.error || 'No se pudo guardar el plazo');
+    } finally {
+      setSavingOverdueDays(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -530,6 +610,7 @@ export default function CurrentAccounts() {
   const filteredAccounts = accounts.filter((a) =>
     !search ||
     a.client.name.toLowerCase().includes(search.toLowerCase()) ||
+    (a.razonSocial?.toLowerCase().includes(search.toLowerCase()) ?? false) ||
     a.client.dni.includes(search) ||
     (a.painter?.name.toLowerCase().includes(search.toLowerCase()) ?? false) ||
     (a.painter?.dni.includes(search) ?? false)
@@ -576,12 +657,6 @@ export default function CurrentAccounts() {
             >
               Beneficios
             </button>
-            <button
-              onClick={() => setTab('PRIZES')}
-              className={cn('px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors', tab === 'PRIZES' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700')}
-            >
-              Premios especiales
-            </button>
           </>
         )}
         <button
@@ -597,6 +672,26 @@ export default function CurrentAccounts() {
           )}
         </button>
       </div>
+
+      {isAdmin && tab === 'ACCOUNTS' && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-amber-950">Plazo para facturas vencidas</h2>
+              <p className="mt-1 text-xs text-amber-900">Si el último estado confirmado tiene saldo deudor y registra documentos con vencimiento por este plazo o más, el sistema suspende los canjes automáticamente. El PDF no permite imputar recibos a cada factura; revisá los pagos si hay diferencias.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <select value={overdueDays} onChange={e => setOverdueDays(e.target.value as '30' | '60')} className="input w-28 bg-white">
+                <option value="30">30 días</option>
+                <option value="60">60 días</option>
+              </select>
+              <button onClick={saveOverdueDays} disabled={savingOverdueDays} className="btn-primary whitespace-nowrap">
+                {savingOverdueDays ? 'Guardando…' : 'Guardar plazo'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {error && (
         <div className="flex items-center justify-between bg-red-50 border border-red-100 text-red-700 rounded-lg px-4 py-3 text-sm">
@@ -616,7 +711,7 @@ export default function CurrentAccounts() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nombre o DNI (cliente o pintor)…"
+                placeholder="Buscar por razón social, nombre o DNI…"
                 className="input pl-9"
               />
             </div>
@@ -641,17 +736,23 @@ export default function CurrentAccounts() {
                 <div key={a.id} className={cn('bg-white border rounded-xl p-4 shadow-sm space-y-3', a.active ? 'border-gray-200' : 'border-gray-200 opacity-70')}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-gray-900">{a.client.name}</p>
-                      <p className="text-xs text-gray-500">DNI {a.client.dni} · Cuenta corriente</p>
+                      <p className="font-semibold text-gray-900">{a.razonSocial || a.client.name}</p>
+                      <p className="text-xs text-gray-500">Titular: {a.client.name} · DNI {a.client.dni}</p>
                     </div>
                     <span className={cn('shrink-0 px-2 py-0.5 rounded-full text-xs font-medium', a.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600')}>
                       {a.active ? 'Activa' : 'Inactiva'}
                     </span>
                   </div>
 
+                  {a.overdueReview?.thresholdExceeded && (
+                    <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
+                      <XCircle className="h-4 w-4 shrink-0" />
+                      Facturas vencidas · Canjes suspendidos ({a.overdueReview.thresholdDocuments.length} · {a.overdueReview.thresholdDays} días o más)
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-1.5 text-xs">
                     <span className={cn('rounded-full px-2 py-0.5', a.alDia ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>{a.alDia ? 'Al día' : 'No al día'}</span>
-                    <span className={cn('rounded-full px-2 py-0.5', a.canRedeemProducts ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600')}>{a.canRedeemProducts ? 'Canje habilitado' : 'Canje suspendido'}</span>
+                    <span className={cn('rounded-full px-2 py-0.5', a.canRedeemProducts && a.alDia && !a.overdueReview?.thresholdExceeded ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600')}>{a.canRedeemProducts && a.alDia && !a.overdueReview?.thresholdExceeded ? 'Canje habilitado' : 'Canje suspendido'}</span>
                     {!a.discountsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Descuentos suspendidos</span>}
                     {!a.termsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Plazos suspendidos</span>}
                     {!a.otherBenefitsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Otros suspendidos</span>}
@@ -770,8 +871,6 @@ export default function CurrentAccounts() {
         </>
       ) : tab === 'BENEFITS' ? (
         <Benefits currentAccountsOnly />
-      ) : tab === 'PRIZES' ? (
-        <Prizes currentAccountsOnly />
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">

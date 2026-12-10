@@ -4,20 +4,13 @@ import api from '../lib/api';
 import { cn, formatNumber, formatCurrency, formatDateTime } from '../lib/utils';
 import {
   Award, Zap, Sparkles, Gift, TrendingUp,
-  Ticket, CreditCard, Trophy, AlertTriangle, ChevronRight, Target,
+  Ticket, CreditCard, Trophy, AlertTriangle, ChevronRight,
   Shield, Crown, Crown as CrownIcon, Heart
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import ClientHeader from '../components/ClientHeader';
 import PromotionCarousel from '../components/PromotionCarousel';
-
-interface NextGoal {
-  id: string;
-  name: string;
-  imageUrl?: string;
-  pointsCost: number;
-  pointsMissing: number;
-}
+import AnnouncementsPanel from '../components/AnnouncementsPanel';
 
 interface HomeData {
   client: {
@@ -159,7 +152,6 @@ export default function ClientHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [prizesAvailable, setPrizesAvailable] = useState(0);
-  const [nextGoal, setNextGoal] = useState<NextGoal | null>(null);
   const [currentAccount, setCurrentAccount] = useState<any>(null);
 
   useEffect(() => {
@@ -191,7 +183,6 @@ export default function ClientHome() {
       try {
         const response = await api.get('/client/prizes');
         setPrizesAvailable(response.data.prizes.filter((p: any) => p.canAfford).length);
-        setNextGoal(response.data.nextGoal);
       } catch {
         // No bloquea el home
       }
@@ -272,6 +263,8 @@ export default function ClientHome() {
           </div>
         </div>
 
+        <AnnouncementsPanel />
+
         {currentAccount?.account?.active && (
           <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -280,14 +273,16 @@ export default function ClientHome() {
                 <h2 className="mt-1 text-lg font-semibold text-gray-900">{currentAccount.account.razonSocial || client.firstName + ' ' + client.lastName}</h2>
                 {currentAccount.account.cuit && <p className="text-xs text-gray-500">CUIT {currentAccount.account.cuit}</p>}
               </div>
-              <span className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', currentAccount.account.alDia && currentAccount.account.canRedeemProducts ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-                {currentAccount.account.alDia && currentAccount.account.canRedeemProducts ? 'Canjes habilitados' : 'Canjes no habilitados'}
+              <span className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', currentAccount.account.alDia && (currentAccount.account.effectiveCanRedeemProducts ?? currentAccount.account.canRedeemProducts) ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
+                {currentAccount.account.alDia && (currentAccount.account.effectiveCanRedeemProducts ?? currentAccount.account.canRedeemProducts) ? 'Canjes habilitados' : 'Canjes no habilitados'}
               </span>
             </div>
             <p className="mt-3 text-sm text-gray-600">
-              {currentAccount.account.alDia && currentAccount.account.canRedeemProducts
+              {currentAccount.account.alDia && (currentAccount.account.effectiveCanRedeemProducts ?? currentAccount.account.canRedeemProducts)
                 ? 'Tenés habilitado el canje de premios con tus puntos.'
-                : 'En este momento no tenés habilitado el canje de premios.'}
+                : currentAccount.overdueReview?.thresholdExceeded
+                  ? 'El canje está suspendido porque hay facturas vencidas que superaron el plazo permitido.'
+                  : 'En este momento no tenés habilitado el canje de premios.'}
             </p>
             <div className="mt-4 border-t border-gray-100 pt-3">
               <h3 className="text-sm font-semibold text-gray-800">Beneficios de tu cuenta</h3>
@@ -301,28 +296,29 @@ export default function ClientHome() {
           </section>
         )}
 
-        {/* Próximo objetivo de canje */}
-        {nextGoal && (
-          <button
-            onClick={() => navigate('/app/prizes')}
-            className="block w-full text-left mb-6 p-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white transition-transform hover:-translate-y-0.5"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-white/20 rounded-xl">
-                  <Target className="w-5 h-5" />
+        {currentAccount?.account?.active && currentAccount?.overdueReview?.needed && (
+          <section className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <div className="min-w-0">
+                <h3 className="font-semibold text-amber-900">{currentAccount.overdueReview.thresholdExceeded ? 'Facturas vencidas: canjes suspendidos' : 'Hay facturas con vencimientos para revisar'}</h3>
+                <p className="mt-1 text-sm text-amber-900">
+                  El último estado de cuenta registra {currentAccount.overdueReview.thresholdExceeded ? currentAccount.overdueReview.thresholdDocuments.length : currentAccount.overdueReview.documents.length} documento(s) con vencimiento pasado. {currentAccount.overdueReview.thresholdExceeded ? `Alcanzaron el plazo de ${currentAccount.overdueReview.thresholdDays} días configurado por Robles, por eso los canjes están suspendidos.` : 'La administración está revisando la situación de tu cuenta.'}
+                </p>
+                <div className="mt-3 space-y-2">
+                  {(currentAccount.overdueReview.thresholdExceeded ? currentAccount.overdueReview.thresholdDocuments : currentAccount.overdueReview.documents).slice(0, 5).map((document: any) => (
+                    <div key={document.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-amber-200 bg-white/80 px-3 py-2 text-xs text-gray-700">
+                      <span>{document.documentType || 'Documento'} {document.documentNumber || ''}</span>
+                      <span>Vencimiento: {document.dueDate ? formatDateTime(document.dueDate) : '—'} · {document.daysOverdue} días</span>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <p className="text-xs opacity-90">Próximo objetivo</p>
-                  <p className="font-semibold">{nextGoal.name}</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-xs opacity-90">Te faltan</p>
-                <p className="font-bold">{formatNumber(nextGoal.pointsMissing)} pts</p>
+                <p className="mt-3 text-xs text-amber-800">
+                  Este aviso informa vencimientos del resumen confirmado; no significa necesariamente que sigan impagos. Si ya abonaste, contactá a Robles para verificar la imputación del pago.
+                </p>
               </div>
             </div>
-          </button>
+          </section>
         )}
 
         {/* Stats Row */}

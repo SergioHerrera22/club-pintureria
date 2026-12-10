@@ -15,6 +15,7 @@ export const SYSTEM_CONFIG_KEYS = [
   'whatsapp_templates',
   'current_account_points_split',    // JSON: { clientPercent: number, painterPercent: number }
   'current_account_al_dia_benefits',  // JSON: { discounts: boolean, plazas: boolean, ... }
+  'current_account_overdue_days',     // JSON: { days: 30 | 60 }
 ] as const;
 
 export type SystemConfigKey = (typeof SYSTEM_CONFIG_KEYS)[number];
@@ -193,6 +194,12 @@ export class SystemConfigService {
   static async getCurrentAccountPointsSplit(): Promise<{ clientPercent: number; painterPercent: number }> {
     const c = await this.get<{ clientPercent: number; painterPercent: number }>('current_account_points_split', { clientPercent: 70, painterPercent: 30 });
     return { clientPercent: Number(c.clientPercent) || 70, painterPercent: Number(c.painterPercent) || 30 };
+  }
+
+  static async getCurrentAccountOverdueDays(): Promise<number> {
+    const config = await this.get<{ days: number }>('current_account_overdue_days', { days: 30 });
+    const days = Number(config.days);
+    return days === 60 ? 60 : 30;
   }
 
   static async getCurrentAccountAlDiaBenefits(): Promise<{ discounts: boolean; plazas: boolean; otros: boolean }> {

@@ -9,6 +9,7 @@ import { formatNumber } from '../lib/utils';
 
 type Account = {
   id: string;
+  overdueReview?: { thresholdDays: number; thresholdExceeded: boolean; thresholdDocuments: Array<{ id: string; daysOverdue: number }> };
   active: boolean;
   alDia: boolean;
   discountsEnabled: boolean;
@@ -37,6 +38,7 @@ type Statement = {
   snapshot: { closingBalance: string; openingBalance: string; totalDebits: string; totalCredits: string; difference: string; movementCount: number };
 };
 type Dashboard = {
+  overdueReview?: { thresholdDays: number; thresholdExceeded: boolean; thresholdDocuments: Array<{ id: string; documentType: string; documentNumber: string | null; dueDate: string; daysOverdue: number }> };
   account: {
     id: string; active: boolean; alDia: boolean; razonSocial: string; cuit: string | null;
     discountsEnabled: boolean; termsEnabled: boolean; otherBenefitsEnabled: boolean; canRedeemProducts: boolean;
@@ -121,6 +123,7 @@ export default function CurrentAccountsFinancial() {
   const totalBalance = statements.reduce((sum, row) => sum + Number(row.snapshot?.closingBalance || 0), 0);
   const activeAccounts = accounts.filter(account => account.active).length;
   const accountsOnTime = accounts.filter(account => account.alDia).length;
+  const overdueAccounts = accounts.filter(account => account.overdueReview?.thresholdExceeded).length;
   const totalPoints = accounts.reduce((sum, account) => sum + account.client.totalPointsEarned, 0);
   const totalPainterPoints = accounts.reduce((sum, account) => sum + (account.painter?.totalPointsEarned ?? 0), 0);
   const totalRedeemed = accounts.reduce((sum, account) => sum + account.client.totalPointsRedeemed, 0);
@@ -131,7 +134,7 @@ export default function CurrentAccountsFinancial() {
       <div>
         <Link to="/current-accounts" className="inline-flex items-center gap-2 text-sm text-primary-700 hover:underline"><ArrowLeft className="h-4 w-4" /> Volver a Cuentas Corrientes</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Resumen de cuentas corrientes</h1>
-        <p className="text-sm text-gray-500">Compras registradas, puntos ganados, premios canjeados y estado de cada cuenta.</p>
+        <p className="text-sm text-gray-500">Compras registradas, puntos ganados, canjes y estado de cada cuenta.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Link to="/current-accounts/statements" className="btn-secondary inline-flex items-center gap-2"><FileText className="h-4 w-4" /> Estados de cuenta</Link>
@@ -144,17 +147,18 @@ export default function CurrentAccountsFinancial() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas activas</p><p className="mt-1 text-2xl font-bold">{activeAccounts}</p><p className="text-xs text-gray-500">De {accounts.length} cuentas registradas</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas al día</p><p className="mt-1 text-2xl font-bold">{accountsOnTime}</p><p className="text-xs text-gray-500">{accounts.length - accountsOnTime} con pagos pendientes</p></div>
+      <div className="rounded-xl border border-red-200 bg-red-50 p-4"><p className="text-xs font-medium text-red-700">Facturas vencidas</p><p className="mt-1 text-2xl font-bold text-red-900">{overdueAccounts}</p><p className="text-xs text-red-700">Cuentas con canjes suspendidos por el plazo configurado</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo de cuenta total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado cargado</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a pintores</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPainterPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
-      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Puntos usados en premios</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Puntos utilizados en canjes</p></div>
       <div className="rounded-xl border bg-white p-4 sm:col-span-2 xl:col-span-1"><p className="text-xs text-gray-500">Puntos canjeados por pintores</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPainterRedeemed)}</p><p className="text-xs text-gray-500">Puntos usados en premios generales</p></div>
     </div>
 
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
       <div className="flex items-start gap-2"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /><div>
         <strong>Sobre los saldos</strong>
-        <p className="mt-1">El importe positivo indica saldo pendiente y el negativo indica saldo a favor. El estado “Al día” se administra por separado y confirma si la cuenta está habilitada para canjear premios.</p>
+        <p className="mt-1">El importe positivo indica saldo pendiente y el negativo indica saldo a favor. El estado “Al día” se administra por separado. El bloqueo automático por vencimientos requiere saldo final deudor y documentos vencidos por el plazo configurado; el PDF no permite imputar recibos a cada factura.</p>
       </div></div>
     </div>
 
@@ -173,6 +177,7 @@ export default function CurrentAccountsFinancial() {
                 <div><h3 className="font-semibold text-gray-900">{account.razonSocial || account.client.name}</h3><p className="text-sm text-gray-600">{account.client.name} · DNI {account.client.dni}</p><p className="text-xs text-gray-400">{account.client.branch?.name || 'Sucursal no informada'}{account.cuit ? ` · CUIT ${account.cuit}` : ''}</p></div>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${account.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{account.active ? 'Activa' : 'Inactiva'}</span>
               </div>
+              {account.overdueReview?.thresholdExceeded && <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800"><AlertCircle className="h-4 w-4 shrink-0" />Facturas vencidas · Canjes suspendidos ({account.overdueReview.thresholdDocuments.length} con {account.overdueReview.thresholdDays} días o más)</div>}
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg bg-primary-50 p-3"><p className="text-xs text-primary-700">Puntos disponibles</p><p className="text-xl font-bold text-primary-900">{formatNumber(account.client.currentPoints)}</p><p className="text-xs text-primary-700">{formatNumber(account.client.totalPointsEarned)} ganados · {formatNumber(account.client.totalPointsRedeemed)} canjeados</p></div>
                 <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo pendiente</p><p className="text-lg font-bold text-gray-900">{balance === null ? 'Sin estado' : money(balance)}</p><p className="text-xs text-gray-500">{balance === null ? 'Falta importar un estado' : balanceLabel(balance)}</p></div>
@@ -204,6 +209,15 @@ export default function CurrentAccountsFinancial() {
               <Metric icon={<ShoppingBag className="h-4 w-4" />} label="Compras registradas" value={String(selected.purchases.length)} helper="Ventas cargadas por caja (hasta 100 recientes)" />
             </div>
 
+            {selected.overdueReview?.thresholdExceeded && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+                <div className="flex items-center gap-2 font-semibold"><AlertCircle className="h-5 w-5" /> Facturas vencidas · Canjes suspendidos</div>
+                <p className="mt-1">Se detectaron {selected.overdueReview.thresholdDocuments.length} documento(s) con {selected.overdueReview.thresholdDays} días de vencimiento o más y saldo final deudor.</p>
+                <div className="mt-2 space-y-1 text-xs">
+                  {selected.overdueReview.thresholdDocuments.slice(0, 5).map(document => <p key={document.id}>{document.documentType} {document.documentNumber || ''} · {document.daysOverdue} días de atraso</p>)}
+                </div>
+              </div>
+            )}
             <div className="grid gap-4 lg:grid-cols-2">
               <section className="rounded-xl border bg-white p-4">
                 <h3 className="font-semibold text-gray-900">Titular de la cuenta</h3>
@@ -223,7 +237,7 @@ export default function CurrentAccountsFinancial() {
                     <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.painter.totalPointsEarned)}</p><p className="text-[11px] text-gray-500">Ganados</p></div>
                     <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.painter.totalPointsRedeemed)}</p><p className="text-[11px] text-gray-500">Canjeados</p></div>
                   </div>
-                  <p className="mt-2 text-xs text-gray-500">El pintor conserva el catálogo general de premios. Los premios especiales son solo para el titular.</p>
+                  <p className="mt-2 text-xs text-gray-500">El pintor conserva los beneficios generales. Los beneficios exclusivos de la cuenta corresponden al titular.</p>
                 </> : <p className="mt-2 text-sm text-gray-500">No hay un pintor designado.</p>}
               </section>
             </div>
