@@ -149,9 +149,6 @@ export const redeemPrize = async (req: AuthRequest, res: Response, next: NextFun
     if (currentAccount?.active && !currentAccount.alDia) {
       throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
     }
-    if (currentAccount?.active && !currentAccount.alDia) {
-      throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
-    }
     if (currentAccount?.active && !currentAccount.canRedeemProducts) {
       throw new AppError(403, 'El canje de premios está suspendido para esta cuenta corriente. Consultá con administración.');
     }
