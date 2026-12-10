@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Loader2, Search, FileText, AlertTriangle, ExternalLink, X } from 'lucide-react';
+import {
+  ArrowLeft, RefreshCw, Loader2, Search, FileText, X, Wallet,
+  Award, ShoppingBag, Gift, UserRound, CalendarDays, CircleAlert,
+} from 'lucide-react';
 import api from '../lib/api';
+import { formatNumber } from '../lib/utils';
 
 type Account = {
   id: string;
@@ -13,8 +17,15 @@ type Account = {
   canRedeemProducts: boolean;
   razonSocial: string;
   cuit: string | null;
-  client: { name: string; dni: string; branch?: { name: string } | null };
-  painter: { name: string; dni: string } | null;
+  client: {
+    id: string; name: string; dni: string; currentPoints: number;
+    totalPointsEarned: number; totalPointsRedeemed: number;
+    branch?: { name: string } | null;
+  };
+  painter: {
+    id: string; name: string; dni: string; currentPoints: number;
+    totalPointsEarned: number; totalPointsRedeemed: number;
+  } | null;
 };
 type Statement = {
   importId: string;
@@ -25,29 +36,42 @@ type Statement = {
   reportDate: string | null;
   snapshot: { closingBalance: string; openingBalance: string; totalDebits: string; totalCredits: string; difference: string; movementCount: number };
 };
-type Detail = {
-  id: string;
-  originalName: string;
-  reportDate: string | null;
-  snapshot: { closingBalance: string; openingBalance: string; totalDebits: string; totalCredits: string; difference: string; movementCount: number } | null;
-  account?: { razonSocial: string; client: { firstName: string; lastName: string; dni: string } };
-  movements?: Array<{ id: string; movementDate: string; documentType: string; documentNumber: string | null; installment: string | null; dueDate: string | null; debit: string; credit: string; balance: string }>;
+type Dashboard = {
+  account: {
+    id: string; active: boolean; alDia: boolean; razonSocial: string; cuit: string | null;
+    discountsEnabled: boolean; termsEnabled: boolean; otherBenefitsEnabled: boolean; canRedeemProducts: boolean;
+    client: { id: string; name: string; dni: string; email: string | null; phone: string | null; currentPoints: number; totalPointsEarned: number; totalPointsRedeemed: number };
+    painter: { id: string; name: string; dni: string; currentPoints: number; totalPointsEarned: number; totalPointsRedeemed: number } | null;
+  };
+  purchases: Array<{
+    id: string; receiptNumber: string; total: number; pointsEarned: number; clientPoints: number;
+    painterPoints: number; status: string; createdAt: string; branch: string | null; cashier: string;
+    items: Array<{ name: string; code: string; quantity: number; lineTotal: number }>;
+  }>;
+  redemptions: Array<{ id: string; prizeName: string; category: string; pointsSpent: number; status: string; createdAt: string; processedAt: string | null }>;
+  statement: null | {
+    originalName: string; reportDate: string | null; confirmedAt: string | null;
+    snapshot: { openingBalance: string; totalDebits: string; totalCredits: string; closingBalance: string; difference: string; movementCount: number } | null;
+    movements: Array<{ id: string; movementDate: string | null; documentType: string; documentNumber: string | null; dueDate: string | null; debit: string; credit: string; balance: string }>;
+  };
 };
-const money = (value: unknown) => value == null ? '—' : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(Number(value));
+
+const money = (value: unknown) => value == null ? '—' : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(Number(value));
 const date = (value: string | null | undefined) => {
   if (!value) return '—';
   const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : new Date(value).toLocaleDateString('es-AR');
 };
+const balanceLabel = (value: number) => value < 0 ? 'Saldo a favor' : value > 0 ? 'Saldo pendiente informado' : 'Sin saldo informado';
 
 export default function CurrentAccountsFinancial() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [statements, setStatements] = useState<Statement[]>([]);
   const [finance, setFinance] = useState<any>(null);
-  const [detail, setDetail] = useState<Detail | null>(null);
+  const [selected, setSelected] = useState<Dashboard | null>(null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState('');
+  const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
 
   const load = async () => {
@@ -62,7 +86,7 @@ export default function CurrentAccountsFinancial() {
       setStatements(financeResponse.data.accounts || []);
       setFinance(financeResponse.data || null);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'No se pudo cargar el dashboard financiero.');
+      setError(err.response?.data?.error || 'No se pudo cargar la información de las cuentas.');
     } finally {
       setLoading(false);
     }
@@ -78,37 +102,35 @@ export default function CurrentAccountsFinancial() {
 
   const filteredAccounts = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('es-AR');
-    return accounts
-      .filter(account => !normalized || [account.razonSocial, account.client.name, account.client.dni, account.cuit || '', account.painter?.name || ''].some(value => value.toLocaleLowerCase('es-AR').includes(normalized)))
-      .sort((a, b) => {
-        const balanceA = Number(latestByAccount.get(a.id)?.snapshot?.closingBalance || 0);
-        const balanceB = Number(latestByAccount.get(b.id)?.snapshot?.closingBalance || 0);
-        return balanceB - balanceA || a.client.name.localeCompare(b.client.name, 'es-AR');
-      });
-  }, [accounts, latestByAccount, query]);
+    return accounts.filter(account => !normalized || [
+      account.razonSocial, account.client.name, account.client.dni, account.cuit || '', account.painter?.name || '',
+    ].some(value => value.toLocaleLowerCase('es-AR').includes(normalized)));
+  }, [accounts, query]);
 
-  const openDetail = async (statementId: string) => {
-    setBusy(statementId);
+  const openDashboard = async (accountId: string) => {
+    setDetailLoading(true);
     setError('');
     try {
-      const response = await api.get('/current-accounts/statements/' + statementId);
-      setDetail(response.data);
+      const response = await api.get<Dashboard>(`/current-accounts/${accountId}/dashboard`);
+      setSelected(response.data);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'No se pudo abrir el detalle financiero.');
+      setError(err.response?.data?.error || 'No se pudo abrir la información de esta cuenta.');
     } finally {
-      setBusy('');
+      setDetailLoading(false);
     }
   };
 
-  const summary = finance?.summary || {};
-  const dueItems = finance?.dueItems || [];
+  const totalBalance = statements.reduce((sum, row) => sum + Number(row.snapshot?.closingBalance || 0), 0);
+  const activeAccounts = accounts.filter(account => account.active).length;
+  const totalPoints = accounts.reduce((sum, account) => sum + account.client.totalPointsEarned, 0);
+  const totalRedeemed = accounts.reduce((sum, account) => sum + account.client.totalPointsRedeemed, 0);
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <Link to="/current-accounts" className="inline-flex items-center gap-2 text-sm text-primary-700 hover:underline"><ArrowLeft className="h-4 w-4" /> Volver a Cuentas Corrientes</Link>
-        <h1 className="mt-2 text-2xl font-bold text-gray-900">Dashboard financiero</h1>
-        <p className="text-sm text-gray-500">Saldos y movimientos obtenidos de los últimos estados de cuenta confirmados.</p>
+        <h1 className="mt-2 text-2xl font-bold text-gray-900">Resumen de cuentas corrientes</h1>
+        <p className="text-sm text-gray-500">Compras, puntos, canjes y saldos informados en un mismo lugar.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Link to="/current-accounts/statements" className="btn-secondary inline-flex items-center gap-2"><FileText className="h-4 w-4" /> Estados de cuenta</Link>
@@ -118,58 +140,134 @@ export default function CurrentAccountsFinancial() {
 
     {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-      <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /><div><strong>Alcance de la información financiera</strong><p className="mt-1">Los saldos reflejan exclusivamente estados de cuenta PDF confirmados. Los vencimientos son fechas informadas por el documento; no prueban que una factura siga impaga. La deuda vencida real requiere imputar recibos y cheques desde Tiempo Gestión Integral. Los puntos del programa no representan deuda ni saldo financiero.</p></div></div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas activas</p><p className="mt-1 text-2xl font-bold">{activeAccounts}</p><p className="text-xs text-gray-500">De {accounts.length} cuentas registradas</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo informado total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado confirmado</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos ganados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPoints)}</p><p className="text-xs text-gray-500">Acumulados en sus perfiles</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Historial de canjes</p></div>
     </div>
 
-    {loading && !finance ? <div className="rounded-xl border bg-white p-12 text-center text-gray-500"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" /> Cargando información financiera…</div> : <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-        <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas corrientes</p><p className="mt-1 text-2xl font-bold">{accounts.length}</p><p className="text-xs text-gray-500">{accounts.filter(a => a.active).length} activas</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Con estado confirmado</p><p className="mt-1 text-2xl font-bold">{summary.accountsWithConfirmedStatement ?? latestByAccount.size}</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo consolidado importado</p><p className="mt-1 text-xl font-bold">{money(summary.consolidatedImportedBalance)}</p><p className="text-xs text-gray-500">Última versión por cuenta</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas con saldo positivo</p><p className="mt-1 text-2xl font-bold">{summary.accountsWithPositiveBalance ?? 0}</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Importaciones observadas</p><p className="mt-1 text-2xl font-bold">{summary.observedImports ?? 0}</p><p className="text-xs text-gray-500">Requieren revisión</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Deuda vencida real</p><p className="mt-1 text-lg font-bold">No determinable</p><p className="text-xs text-gray-500">Sin imputaciones TGI disponibles</p></div>
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      <div className="flex items-start gap-2"><CircleAlert className="mt-0.5 h-5 w-5 shrink-0" /><div>
+        <strong>Cómo leer los saldos</strong>
+        <p className="mt-1">El saldo se toma del último estado de cuenta confirmado: un importe positivo se muestra como saldo pendiente informado y uno negativo como saldo a favor. El sistema todavía no puede confirmar qué facturas siguen impagas, por lo que no calcula un saldo vencido real. Para eso hace falta recibir de Tiempo Gestión Integral los pagos y su imputación.</p>
+      </div></div>
+    </div>
+
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-semibold text-gray-900">Cuentas</h2><p className="text-xs text-gray-500">Abrí una cuenta para ver compras, puntos, canjes y movimientos.</p></div>
+        <label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" /><input className="input pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar cliente, DNI o razón social…" /></label>
       </div>
-
-      <section className="overflow-hidden rounded-xl border bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-          <div><h2 className="font-semibold">Ficha financiera por cuenta</h2><p className="text-xs text-gray-500">Seleccioná una cuenta para consultar el último estado confirmado y sus movimientos.</p></div>
-          <label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" /><input className="input pl-9" value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar razón social, cliente, DNI…" /></label>
+      {loading ? <div className="rounded-xl border bg-white p-12 text-center text-gray-500"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" /> Cargando cuentas…</div> : filteredAccounts.length === 0 ? <div className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">No hay cuentas que coincidan con la búsqueda.</div> : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {filteredAccounts.map(account => {
+            const statement = latestByAccount.get(account.id);
+            const balance = statement ? Number(statement.snapshot.closingBalance) : null;
+            return <article key={account.id} className="rounded-xl border bg-white p-4 shadow-sm space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div><h3 className="font-semibold text-gray-900">{account.razonSocial || account.client.name}</h3><p className="text-sm text-gray-600">{account.client.name} · DNI {account.client.dni}</p><p className="text-xs text-gray-400">{account.client.branch?.name || 'Sucursal no informada'}{account.cuit ? ` · CUIT ${account.cuit}` : ''}</p></div>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${account.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{account.active ? 'Activa' : 'Inactiva'}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-primary-50 p-3"><p className="text-xs text-primary-700">Puntos disponibles</p><p className="text-xl font-bold text-primary-900">{formatNumber(account.client.currentPoints)}</p><p className="text-xs text-primary-700">{formatNumber(account.client.totalPointsEarned)} ganados · {formatNumber(account.client.totalPointsRedeemed)} canjeados</p></div>
+                <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">Saldo informado</p><p className="text-lg font-bold text-gray-900">{balance === null ? 'Sin estado' : money(balance)}</p><p className="text-xs text-gray-500">{balance === null ? 'Falta importar un estado' : balanceLabel(balance)}</p></div>
+              </div>
+              {account.painter && <div className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"><div><p className="font-medium text-gray-800">Pintor designado: {account.painter.name}</p><p className="text-xs text-gray-500">DNI {account.painter.dni}</p></div><div className="text-right"><p className="font-semibold">{formatNumber(account.painter.currentPoints)} pts</p><p className="text-xs text-gray-500">Saldo del pintor</p></div></div>}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                <span>Estado de pago: {account.alDia ? 'Marcada al día' : 'Pendiente de revisión'}</span>
+                <span>{statement ? `Estado actualizado ${date(statement.reportDate)}` : 'Sin estado de cuenta confirmado'}</span>
+              </div>
+              <button onClick={() => void openDashboard(account.id)} disabled={detailLoading} className="btn-primary inline-flex w-full items-center justify-center gap-2">{detailLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />} Ver dashboard de la cuenta</button>
+            </article>;
+          })}
         </div>
-        {filteredAccounts.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">No hay cuentas que coincidan con la búsqueda.</p> : <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50 text-left text-xs text-gray-500"><tr><th className="p-3">Cuenta / cliente</th><th className="p-3">Pintor designado</th><th className="p-3">Beneficios</th><th className="p-3">Estado PDF</th><th className="p-3 text-right">Saldo informado</th><th className="p-3">Fecha informe</th><th className="p-3">Acción</th></tr></thead><tbody className="divide-y">{filteredAccounts.map(account => {
-          const statement = latestByAccount.get(account.id);
-          const enabledBenefits = [
-            account.discountsEnabled ? 'Descuentos' : null,
-            account.termsEnabled ? 'Plazos de pago' : null,
-            account.otherBenefitsEnabled ? 'Otros beneficios' : null,
-            account.canRedeemProducts ? 'Canje de productos' : null,
-          ].filter(Boolean) as string[];
-          return <tr key={account.id} className="hover:bg-gray-50">
-            <td className="p-3"><p className="font-medium">{account.razonSocial || account.client.name}</p><p className="text-xs text-gray-500">{account.client.name} · DNI {account.client.dni}</p><p className="text-xs text-gray-400">{account.client.branch?.name || 'Sucursal no informada'}</p></td>
-            <td className="p-3">{account.painter?.name || 'Sin pintor'}{account.painter && <p className="text-xs text-gray-500">DNI {account.painter.dni}</p>}</td>
-            <td className="p-3"><div className="flex max-w-xs flex-wrap gap-1">{enabledBenefits.length ? enabledBenefits.map(benefit => <span key={benefit} className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700">{benefit}</span>) : <span className="text-xs text-gray-400">Sin beneficios</span>}</div></td>
-            <td className="p-3"><span className={statement ? 'rounded-full bg-green-50 px-2 py-1 text-xs text-green-700' : 'rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-600'}>{statement ? 'Confirmado' : 'Sin estado'}</span><p className="mt-1 text-xs text-gray-500">{statement ? (Number(statement.snapshot.closingBalance) > 0 ? 'Con saldo pendiente' : 'Sin saldo deudor') : 'Estado financiero no importado'}</p><p className="text-xs text-gray-500">Cuenta {account.active ? 'activa' : 'inactiva'}</p></td>
-            <td className="p-3 text-right font-semibold tabular-nums">{statement ? money(statement.snapshot?.closingBalance) : '—'}</td>
-            <td className="p-3">{date(statement?.reportDate)}</td>
-            <td className="p-3">{statement ? <button onClick={() => void openDetail(statement.importId)} disabled={!!busy} className="text-primary-700 hover:underline disabled:opacity-50">{busy === statement.importId ? 'Abriendo…' : 'Ver ficha'}</button> : <Link to="/current-accounts/statements" className="text-primary-700 hover:underline">Importar PDF</Link>}</td>
-          </tr>;
-        })}</tbody></table></div>}
-      </section>
+      )}
+    </section>
 
-      <section className="overflow-hidden rounded-xl border bg-white">
-        <div className="border-b p-4"><h2 className="font-semibold">Calendario de vencimientos informados</h2><p className="mt-1 text-xs text-gray-500">{finance?.dueItemsDisclaimer || 'Fechas tomadas del último PDF confirmado por cuenta; no equivalen a deuda impaga.'}</p></div>
-        {dueItems.length === 0 ? <p className="p-6 text-sm text-gray-500">No hay vencimientos con fecha informada en los últimos estados confirmados.</p> : <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50 text-left text-xs text-gray-500"><tr><th className="p-3">Vencimiento</th><th className="p-3">Cliente / cuenta</th><th className="p-3">Comprobante</th><th className="p-3">Fecha movimiento</th><th className="p-3 text-right">Débito informado</th><th className="p-3">Condición</th></tr></thead><tbody className="divide-y">{dueItems.map((item: any) => <tr key={item.id}><td className="p-3 font-medium">{date(item.dueDate)}</td><td className="p-3">{item.accountName}<p className="text-xs text-gray-500">DNI {item.clientDni}</p></td><td className="p-3">{item.documentType} {item.documentNumber || ''}</td><td className="p-3">{date(item.movementDate)}</td><td className="p-3 text-right tabular-nums">{money(item.debit)}</td><td className="p-3 text-xs text-gray-500">Vencimiento informado; imputación no disponible</td></tr>)}</tbody></table></div>}
-      </section>
-    </>}
+    {selected && (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Dashboard de cuenta corriente">
+        <section className="mx-auto my-4 w-full max-w-6xl rounded-2xl bg-gray-50 shadow-xl">
+          <header className="sticky top-0 z-10 flex items-start justify-between gap-3 rounded-t-2xl border-b bg-white p-4 sm:p-6">
+            <div><p className="text-xs font-semibold uppercase tracking-wide text-primary-700">Dashboard de cuenta corriente</p><h2 className="mt-1 text-xl font-bold text-gray-900">{selected.account.razonSocial || selected.account.client.name}</h2><p className="text-sm text-gray-500">{selected.account.client.name} · DNI {selected.account.client.dni}{selected.account.cuit ? ` · CUIT ${selected.account.cuit}` : ''}</p></div>
+            <button onClick={() => setSelected(null)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Cerrar"><X className="h-5 w-5" /></button>
+          </header>
+          <div className="space-y-5 p-4 sm:p-6">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Metric icon={<Wallet className="h-4 w-4" />} label="Saldo informado" value={selected.statement?.snapshot ? money(selected.statement.snapshot.closingBalance) : 'Sin estado'} helper={selected.statement?.snapshot ? balanceLabel(Number(selected.statement.snapshot.closingBalance)) : 'No hay estado confirmado'} />
+              <Metric icon={<Award className="h-4 w-4" />} label="Puntos disponibles" value={formatNumber(selected.account.client.currentPoints)} helper={`${formatNumber(selected.account.client.totalPointsEarned)} ganados`} />
+              <Metric icon={<Gift className="h-4 w-4" />} label="Puntos canjeados" value={formatNumber(selected.account.client.totalPointsRedeemed)} helper={`${selected.redemptions.length} canjes registrados en el historial`} />
+              <Metric icon={<ShoppingBag className="h-4 w-4" />} label="Compras registradas" value={String(selected.purchases.length)} helper="Ventas cargadas por caja (hasta 100 recientes)" />
+            </div>
 
-    {detail && <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Ficha financiera">
-      <section className="my-6 w-full max-w-5xl rounded-xl bg-white p-4 shadow-xl sm:p-6">
-        <div className="flex items-start justify-between gap-3"><div><h2 className="text-xl font-bold">Ficha financiera</h2><p className="text-sm text-gray-500">{detail.account?.razonSocial || 'Cuenta corriente'} · {detail.account?.client?.firstName} {detail.account?.client?.lastName} · DNI {detail.account?.client?.dni}</p><p className="text-xs text-gray-500">Archivo: {detail.originalName} · Informe: {date(detail.reportDate)}</p></div><button onClick={() => setDetail(null)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Cerrar"><X className="h-5 w-5" /></button></div>
-        {detail.snapshot && <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{[['Saldo inicial',detail.snapshot.openingBalance],['Débitos',detail.snapshot.totalDebits],['Créditos',detail.snapshot.totalCredits],['Saldo final',detail.snapshot.closingBalance],['Diferencia',detail.snapshot.difference]].map(([label,value]) => <div key={String(label)} className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">{label}</p><p className="mt-1 font-semibold">{money(value)}</p></div>)}</div>}
-        <div className="mt-5"><h3 className="mb-2 font-semibold">Movimientos del estado confirmado</h3><div className="max-h-[55vh] overflow-auto rounded-lg border"><table className="min-w-full text-xs"><thead className="sticky top-0 bg-gray-50 text-left"><tr>{['Fecha','Comprobante','Vencimiento','Débito','Crédito','Saldo'].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead><tbody className="divide-y">{(detail.movements || []).map(movement => <tr key={movement.id}><td className="p-2">{date(movement.movementDate)}</td><td className="p-2">{movement.documentType} {movement.documentNumber || ''}{movement.installment ? ' · ' + movement.installment : ''}</td><td className="p-2">{date(movement.dueDate)}</td><td className="p-2">{money(movement.debit)}</td><td className="p-2">{money(movement.credit)}</td><td className="p-2">{money(movement.balance)}</td></tr>)}</tbody></table></div></div>
-        <div className="mt-4 flex justify-end"><Link to="/current-accounts/statements" className="btn-secondary inline-flex items-center gap-2"><ExternalLink className="h-4 w-4" /> Abrir estados de cuenta</Link></div>
-      </section>
-    </div>}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section className="rounded-xl border bg-white p-4">
+                <h3 className="font-semibold text-gray-900">Titular de la cuenta</h3>
+                <p className="mt-1 text-sm text-gray-600">{selected.account.client.name} · DNI {selected.account.client.dni}</p>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg bg-primary-50 p-2"><p className="text-lg font-bold text-primary-900">{formatNumber(selected.account.client.currentPoints)}</p><p className="text-[11px] text-primary-700">Disponibles</p></div>
+                  <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.client.totalPointsEarned)}</p><p className="text-[11px] text-gray-500">Ganados</p></div>
+                  <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.client.totalPointsRedeemed)}</p><p className="text-[11px] text-gray-500">Canjeados</p></div>
+                </div>
+              </section>
+              <section className="rounded-xl border bg-white p-4">
+                <h3 className="font-semibold text-gray-900">Pintor designado</h3>
+                {selected.account.painter ? <>
+                  <p className="mt-1 text-sm text-gray-600">{selected.account.painter.name} · DNI {selected.account.painter.dni}</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-purple-50 p-2"><p className="text-lg font-bold text-purple-900">{formatNumber(selected.account.painter.currentPoints)}</p><p className="text-[11px] text-purple-700">Disponibles</p></div>
+                    <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.painter.totalPointsEarned)}</p><p className="text-[11px] text-gray-500">Ganados</p></div>
+                    <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.painter.totalPointsRedeemed)}</p><p className="text-[11px] text-gray-500">Canjeados</p></div>
+                  </div>
+                  <p className="mt-2 text-xs text-gray-500">El pintor conserva el catálogo general de premios. Los premios especiales son solo para el titular.</p>
+                </> : <p className="mt-2 text-sm text-gray-500">No hay un pintor designado.</p>}
+              </section>
+            </div>
+
+            <section className="overflow-hidden rounded-xl border bg-white">
+              <div className="border-b p-4"><h3 className="font-semibold">Compras registradas por caja</h3><p className="text-xs text-gray-500">Cada compra muestra los puntos acreditados al titular y al pintor designado.</p></div>
+              {selected.purchases.length === 0 ? <p className="p-6 text-sm text-gray-500">Todavía no hay compras registradas para esta cuenta.</p> : <div className="divide-y">{selected.purchases.map(purchase => <details key={purchase.id} className="p-4">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3">
+                  <div><p className="font-medium text-gray-900">Comprobante {purchase.receiptNumber}</p><p className="text-xs text-gray-500">{date(purchase.createdAt)} · {purchase.branch || 'Sucursal no informada'} · Caja: {purchase.cashier}</p></div>
+                  <div className="text-right"><p className="font-semibold">{money(purchase.total)}</p><p className={`text-xs ${purchase.status === 'COMPLETADA' ? 'text-green-700' : 'text-gray-500'}`}>{purchase.status === 'COMPLETADA' ? 'Completada' : purchase.status}</p></div>
+                </summary>
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg bg-primary-50 p-2 text-sm"><p className="text-xs text-primary-700">Puntos del titular</p><p className="font-bold text-primary-900">+{formatNumber(purchase.clientPoints)}</p></div>
+                  <div className="rounded-lg bg-purple-50 p-2 text-sm"><p className="text-xs text-purple-700">Puntos del pintor</p><p className="font-bold text-purple-900">+{formatNumber(purchase.painterPoints)}</p></div>
+                  <div className="rounded-lg bg-gray-50 p-2 text-sm"><p className="text-xs text-gray-500">Puntos de la compra</p><p className="font-bold">+{formatNumber(purchase.pointsEarned)}</p></div>
+                </div>
+                {purchase.items.length > 0 && <div className="mt-3 space-y-1">{purchase.items.map((item,index) => <div key={index} className="flex justify-between gap-3 text-xs text-gray-600"><span>{item.quantity} × {item.name} <span className="text-gray-400">({item.code})</span></span><span>{money(item.lineTotal)}</span></div>)}</div>}
+              </details>)}</div>}
+            </section>
+
+            <section className="overflow-hidden rounded-xl border bg-white">
+              <div className="border-b p-4"><h3 className="font-semibold">Canjes del titular</h3><p className="text-xs text-gray-500">Premios solicitados y puntos utilizados.</p></div>
+              {selected.redemptions.length === 0 ? <p className="p-6 text-sm text-gray-500">Todavía no hay canjes registrados.</p> : <div className="divide-y">{selected.redemptions.map(redemption => <div key={redemption.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium text-gray-900">{redemption.prizeName}</p><p className="text-xs text-gray-500">{redemption.category} · {date(redemption.createdAt)}</p></div><div className="text-right"><p className="font-semibold text-amber-700">-{formatNumber(redemption.pointsSpent)} pts</p><p className="text-xs text-gray-500">{redemption.status === 'PENDIENTE' ? 'Pendiente de entrega' : redemption.status}</p></div></div>)}</div>}
+            </section>
+
+            <section className="overflow-hidden rounded-xl border bg-white">
+              <div className="border-b p-4"><h3 className="font-semibold">Saldo y movimientos del estado de cuenta</h3><p className="text-xs text-gray-500">{selected.statement ? `Último estado confirmado: ${date(selected.statement.reportDate)} · ${selected.statement.originalName}` : 'No hay un estado de cuenta confirmado.'}</p></div>
+              {!selected.statement ? <p className="p-6 text-sm text-gray-500">Importá y confirmá un estado de cuenta para ver los movimientos financieros.</p> : <>
+                {selected.statement.snapshot && <div className="grid gap-2 border-b p-4 sm:grid-cols-4">
+                  <SmallMetric label="Saldo inicial" value={money(selected.statement.snapshot.openingBalance)} />
+                  <SmallMetric label="Compras / cargos" value={money(selected.statement.snapshot.totalDebits)} />
+                  <SmallMetric label="Pagos / créditos" value={money(selected.statement.snapshot.totalCredits)} />
+                  <SmallMetric label={balanceLabel(Number(selected.statement.snapshot.closingBalance))} value={money(selected.statement.snapshot.closingBalance)} />
+                </div>}
+                {selected.statement.movements.length === 0 ? <p className="p-4 text-sm text-gray-500">El estado no contiene movimientos detallados.</p> : <div className="max-h-80 overflow-auto"><table className="min-w-full text-xs"><thead className="sticky top-0 bg-gray-50 text-left text-gray-500"><tr>{['Fecha','Comprobante','Vencimiento','Cargo','Pago / crédito','Saldo'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead><tbody className="divide-y">{selected.statement.movements.map(movement => <tr key={movement.id}><td className="p-3">{date(movement.movementDate)}</td><td className="p-3">{movement.documentType} {movement.documentNumber || ''}</td><td className="p-3">{date(movement.dueDate)}</td><td className="p-3">{money(movement.debit)}</td><td className="p-3">{money(movement.credit)}</td><td className="p-3 font-medium">{money(movement.balance)}</td></tr>)}</tbody></table></div>}
+              </>}
+              <p className="border-t bg-amber-50 p-3 text-xs text-amber-800">El saldo vencido real no se calcula con este PDF: se necesita conocer qué pagos se aplicaron a cada factura.</p>
+            </section>
+          </div>
+        </section>
+      </div>
+    )}
   </div>;
+}
+
+function Metric({ icon, label, value, helper }: { icon: React.ReactNode; label: string; value: string; helper: string }) {
+  return <div className="rounded-xl border bg-white p-4"><div className="flex items-center gap-2 text-xs text-gray-500">{icon}{label}</div><p className="mt-2 text-xl font-bold text-gray-900">{value}</p><p className="mt-1 text-xs text-gray-500">{helper}</p></div>;
+}
+function SmallMetric({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-lg bg-gray-50 p-3"><p className="text-xs text-gray-500">{label}</p><p className="mt-1 font-semibold text-gray-900">{value}</p></div>;
 }
