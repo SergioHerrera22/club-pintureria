@@ -736,8 +736,8 @@ export default function CurrentAccounts() {
                 <div key={a.id} className={cn('bg-white border rounded-xl p-4 shadow-sm space-y-3', a.active ? 'border-gray-200' : 'border-gray-200 opacity-70')}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-gray-900">{a.client.name}</p>
-                      <p className="text-xs text-gray-500">DNI {a.client.dni} · Cuenta corriente</p>
+                      <p className="font-semibold text-gray-900">{a.razonSocial || a.client.name}</p>
+                      <p className="text-xs text-gray-500">Titular: {a.client.name} · DNI {a.client.dni}</p>
                     </div>
                     <span className={cn('shrink-0 px-2 py-0.5 rounded-full text-xs font-medium', a.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600')}>
                       {a.active ? 'Activa' : 'Inactiva'}
