@@ -148,7 +148,7 @@ export class CurrentAccountService {
           select: { id: true, firstName: true, lastName: true, dni: true, email: true, phone: true, branch: { select: { name: true, code: true } }, clientProfile: { select: { currentPoints: true, totalPointsEarned: true, totalPointsRedeemed: true } } },
         },
         painter: {
-          select: { id: true, firstName: true, lastName: true, dni: true, clientProfile: { select: { currentPoints: true, totalPointsEarned: true } } },
+          select: { id: true, firstName: true, lastName: true, dni: true, clientProfile: { select: { currentPoints: true, totalPointsEarned: true, totalPointsRedeemed: true } } },
         },
         createdBy: { select: { firstName: true, lastName: true } },
         purchases: {
