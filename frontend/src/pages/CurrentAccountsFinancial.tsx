@@ -120,8 +120,11 @@ export default function CurrentAccountsFinancial() {
 
   const totalBalance = statements.reduce((sum, row) => sum + Number(row.snapshot?.closingBalance || 0), 0);
   const activeAccounts = accounts.filter(account => account.active).length;
+  const accountsOnTime = accounts.filter(account => account.alDia).length;
   const totalPoints = accounts.reduce((sum, account) => sum + account.client.totalPointsEarned, 0);
+  const totalPainterPoints = accounts.reduce((sum, account) => sum + (account.painter?.totalPointsEarned ?? 0), 0);
   const totalRedeemed = accounts.reduce((sum, account) => sum + account.client.totalPointsRedeemed, 0);
+  const totalPainterRedeemed = accounts.reduce((sum, account) => sum + (account.painter?.totalPointsRedeemed ?? 0), 0);
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -138,11 +141,14 @@ export default function CurrentAccountsFinancial() {
 
     {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas activas</p><p className="mt-1 text-2xl font-bold">{activeAccounts}</p><p className="text-xs text-gray-500">De {accounts.length} cuentas registradas</p></div>
-      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo de cuenta total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado confirmado</p></div>
-      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos ganados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPoints)}</p><p className="text-xs text-gray-500">Acumulados en sus perfiles</p></div>
-      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Historial de canjes</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Cuentas al día</p><p className="mt-1 text-2xl font-bold">{accountsOnTime}</p><p className="text-xs text-gray-500">{accounts.length - accountsOnTime} con pagos pendientes</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo de cuenta total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado cargado</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a pintores</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPainterPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Puntos usados en premios</p></div>
+      <div className="rounded-xl border bg-white p-4 sm:col-span-2 xl:col-span-1"><p className="text-xs text-gray-500">Puntos canjeados por pintores</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPainterRedeemed)}</p><p className="text-xs text-gray-500">Puntos usados en premios generales</p></div>
     </div>
 
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
