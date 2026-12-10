@@ -705,38 +705,14 @@ export class CurrentAccountService {
     const account = await prisma.currentAccount.findUnique({
       where: { clientUserId: userId },
       select: {
-        id: true, razonSocial: true, cuit: true, active: true, alDia: true,
-        discountsEnabled: true, termsEnabled: true, otherBenefitsEnabled: true, canRedeemProducts: true,
-        statementImports: {
-          where: { status: 'CONFIRMADO' },
-          orderBy: [{ reportDate: 'desc' }, { confirmedAt: 'desc' }],
-          take: 1,
-          select: {
-            reportDate: true, periodFrom: true, periodTo: true, confirmedAt: true,
-            snapshot: { select: { openingBalance: true, totalDebits: true, totalCredits: true, closingBalance: true, difference: true, movementCount: true, pageCount: true } },
-            movements: {
-              orderBy: { sequence: 'desc' }, take: 50,
-              select: { movementDate: true, documentType: true, documentNumber: true, dueDate: true, debit: true, credit: true, balance: true },
-            },
-          },
-        },
+        id: true,
+        razonSocial: true,
+        cuit: true,
+        active: true,
+        alDia: true,
+        canRedeemProducts: true,
       },
     });
-    if (!account) return null;
-    const statement = account.statementImports[0] ?? null;
-    return {
-      account: {
-        id: account.id, razonSocial: account.razonSocial, cuit: account.cuit, active: account.active, alDia: account.alDia,
-        discountsEnabled: account.discountsEnabled, termsEnabled: account.termsEnabled,
-        otherBenefitsEnabled: account.otherBenefitsEnabled, canRedeemProducts: account.canRedeemProducts,
-      },
-      statement: statement ? {
-        reportDate: statement.reportDate, periodFrom: statement.periodFrom, periodTo: statement.periodTo,
-        confirmedAt: statement.confirmedAt, snapshot: statement.snapshot,
-        movements: statement.movements,
-        overdueStatusAvailable: false,
-        overdueStatusMessage: 'El estado de cuenta no indica qué facturas ya fueron pagadas; por eso no podemos calcular automáticamente el saldo vencido.',
-      } : null,
-    };
+    return account ? { account } : null;
   }
 }
