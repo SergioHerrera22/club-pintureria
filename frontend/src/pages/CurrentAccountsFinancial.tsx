@@ -133,7 +133,7 @@ export default function CurrentAccountsFinancial() {
       <div>
         <Link to="/current-accounts" className="inline-flex items-center gap-2 text-sm text-primary-700 hover:underline"><ArrowLeft className="h-4 w-4" /> Volver a Cuentas Corrientes</Link>
         <h1 className="mt-2 text-2xl font-bold text-gray-900">Resumen de cuentas corrientes</h1>
-        <p className="text-sm text-gray-500">Compras registradas, puntos ganados, premios canjeados y estado de cada cuenta.</p>
+        <p className="text-sm text-gray-500">Compras registradas, puntos ganados, canjes y estado de cada cuenta.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Link to="/current-accounts/statements" className="btn-secondary inline-flex items-center gap-2"><FileText className="h-4 w-4" /> Estados de cuenta</Link>
@@ -149,7 +149,7 @@ export default function CurrentAccountsFinancial() {
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Saldo de cuenta total</p><p className="mt-1 text-xl font-bold">{money(totalBalance)}</p><p className="text-xs text-gray-500">{statements.length} cuentas con estado cargado</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
       <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos otorgados a pintores</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPainterPoints)}</p><p className="text-xs text-gray-500">Puntos acumulados por las compras</p></div>
-      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Puntos usados en premios</p></div>
+      <div className="rounded-xl border bg-white p-4"><p className="text-xs text-gray-500">Puntos canjeados por titulares</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalRedeemed)}</p><p className="text-xs text-gray-500">Puntos utilizados en canjes</p></div>
       <div className="rounded-xl border bg-white p-4 sm:col-span-2 xl:col-span-1"><p className="text-xs text-gray-500">Puntos canjeados por pintores</p><p className="mt-1 text-2xl font-bold">{formatNumber(totalPainterRedeemed)}</p><p className="text-xs text-gray-500">Puntos usados en premios generales</p></div>
     </div>
 
@@ -235,7 +235,7 @@ export default function CurrentAccountsFinancial() {
                     <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.painter.totalPointsEarned)}</p><p className="text-[11px] text-gray-500">Ganados</p></div>
                     <div className="rounded-lg bg-gray-50 p-2"><p className="text-lg font-bold">{formatNumber(selected.account.painter.totalPointsRedeemed)}</p><p className="text-[11px] text-gray-500">Canjeados</p></div>
                   </div>
-                  <p className="mt-2 text-xs text-gray-500">El pintor conserva el catálogo general de premios. Los premios especiales son solo para el titular.</p>
+                  <p className="mt-2 text-xs text-gray-500">El pintor conserva los beneficios generales. Los beneficios exclusivos de la cuenta corresponden al titular.</p>
                 </> : <p className="mt-2 text-sm text-gray-500">No hay un pintor designado.</p>}
               </section>
             </div>
