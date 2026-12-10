@@ -22,6 +22,7 @@ interface AccountPainter {
 interface Account {
   id: string;
   active: boolean;
+  overdueReview?: { thresholdDays: number; thresholdExceeded: boolean; thresholdDocuments: Array<{ id: string; daysOverdue: number }> };
   alDia: boolean;
   discountsEnabled: boolean;
   termsEnabled: boolean;
@@ -692,6 +693,12 @@ export default function CurrentAccounts() {
                     </span>
                   </div>
 
+                  {a.overdueReview?.thresholdExceeded && (
+                    <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
+                      <XCircle className="h-4 w-4 shrink-0" />
+                      Facturas vencidas · Canjes suspendidos ({a.overdueReview.thresholdDocuments.length} · más de {a.overdueReview.thresholdDays} días)
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-1.5 text-xs">
                     <span className={cn('rounded-full px-2 py-0.5', a.alDia ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>{a.alDia ? 'Al día' : 'No al día'}</span>
                     <span className={cn('rounded-full px-2 py-0.5', a.canRedeemProducts ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600')}>{a.canRedeemProducts ? 'Canje habilitado' : 'Canje suspendido'}</span>
