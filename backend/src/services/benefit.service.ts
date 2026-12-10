@@ -9,13 +9,14 @@ export class BenefitService {
       where: {
         isActive: true,
         isCurrentAccountOnly: includeCurrentAccountOnly ? undefined : false,
-        ...(clientId ? { OR: [{ applicableClientIds: { isEmpty: true } }, { applicableClientIds: { has: clientId } }] } : {}),
+        ...(clientId ? {
+          OR: [
+            { applicableClientIds: { isEmpty: true } },
+            { applicableClientIds: { has: clientId } },
+          ],
+        } : {}),
         AND: [
-          { OR: [
-          { startDate: null },
-          { startDate: { lte: now } },
-        ],
-        AND: [
+          { OR: [{ startDate: null }, { startDate: { lte: now } }] },
           { OR: [{ endDate: null }, { endDate: { gte: now } }] },
         ],
       },
