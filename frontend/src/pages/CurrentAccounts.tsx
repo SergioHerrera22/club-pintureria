@@ -227,7 +227,7 @@ function EditModal({
                 <span>Cuenta al día</span>
                 <input type="checkbox" checked={alDia} onChange={(e) => setAlDia(e.target.checked)} />
               </label>
-              <p className="text-xs text-gray-500">Cambiar este estado no suspende beneficios automáticamente.</p>
+              <p className="text-xs text-gray-500">El plazo de facturas vencidas también puede suspender automáticamente los canjes, aunque esta opción esté activada.</p>
               <label className="flex items-center justify-between gap-3 text-sm"><span>Descuentos</span><input type="checkbox" checked={discountsEnabled} onChange={(e) => setDiscountsEnabled(e.target.checked)} /></label>
               <label className="flex items-center justify-between gap-3 text-sm"><span>Plazos / financiación</span><input type="checkbox" checked={termsEnabled} onChange={(e) => setTermsEnabled(e.target.checked)} /></label>
               <label className="flex items-center justify-between gap-3 text-sm"><span>Otros beneficios</span><input type="checkbox" checked={otherBenefitsEnabled} onChange={(e) => setOtherBenefitsEnabled(e.target.checked)} /></label>
@@ -678,7 +678,7 @@ export default function CurrentAccounts() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-sm font-semibold text-amber-950">Plazo para facturas vencidas</h2>
-              <p className="mt-1 text-xs text-amber-900">Si el último estado confirmado tiene saldo deudor y registra facturas vencidas por este plazo o más, el sistema suspende los canjes automáticamente.</p>
+              <p className="mt-1 text-xs text-amber-900">Si el último estado confirmado tiene saldo deudor y registra documentos con vencimiento por este plazo o más, el sistema suspende los canjes automáticamente. El PDF no permite imputar recibos a cada factura; revisá los pagos si hay diferencias.</p>
             </div>
             <div className="flex items-center gap-2">
               <select value={overdueDays} onChange={e => setOverdueDays(e.target.value as '30' | '60')} className="input w-28 bg-white">
