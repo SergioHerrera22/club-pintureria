@@ -24,7 +24,7 @@ export const listAnnouncements = async (req: AuthRequest, res: Response, next: N
 
     const visibleAudiences = ['TODOS'];
     if (ownedAccount?.active) visibleAudiences.push('CUENTAS_CORRIENTES');
-    if (user.role === 'CLIENTE' && (painterAccount || !ownedAccount)) visibleAudiences.push('CLIENTES_Y_PINTORES');
+    if (user.role === 'CLIENTE' && (painterAccount || !ownedAccount?.active)) visibleAudiences.push('CLIENTES_Y_PINTORES');
 
     const announcements = await prisma.announcement.findMany({
       where: { isActive: true, publishedAt: { lte: now }, audience: { in: visibleAudiences } },
