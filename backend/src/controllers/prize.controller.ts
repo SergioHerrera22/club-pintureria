@@ -153,6 +153,7 @@ export const redeemPrize = async (req: AuthRequest, res: Response, next: NextFun
     const prize = await prisma.prize.findUnique({ where: { id: prizeId } });
     if (!prize) throw new AppError(404, 'Premio no encontrado');
     if (!prize.isActive || prize.status !== 'DISPONIBLE') throw new AppError(400, 'Premio no disponible');
+    if (prize.isCurrentAccountOnly && !currentAccount?.active) throw new AppError(403, 'Este premio es exclusivo para titulares de cuentas corrientes activas.');
     if (prize.stock <= 0) throw new AppError(400, 'Premio sin stock');
     
     // Mínimo de puntos en saldo para poder canjear (redemption_min_points)
