@@ -6,11 +6,12 @@ import { BenefitType, Prisma } from '@prisma/client';
 
 export const getBenefits = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { page = 1, limit = 20, type, isActive } = req.query;
+    const { page = 1, limit = 20, type, isActive, isCurrentAccountOnly } = req.query;
 
     const filters: any = {};
     if (type) filters.type = type as BenefitType;
     if (isActive !== undefined) filters.isActive = isActive === 'true';
+    if (isCurrentAccountOnly !== undefined) filters.isCurrentAccountOnly = isCurrentAccountOnly === 'true';
     if (page) filters.page = Number(page);
     if (limit) filters.limit = Number(limit);
 
