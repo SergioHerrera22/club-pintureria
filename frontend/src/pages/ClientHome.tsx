@@ -84,6 +84,13 @@ interface HomeData {
     pointsEarned: number;
     createdAt: string;
   }>;
+  redemptions: Array<{
+    id: string;
+    prizeName: string;
+    pointsSpent: number;
+    status: string;
+    createdAt: string;
+  }>;
   benefits: Array<{
     id: string;
     name: string;
@@ -234,7 +241,7 @@ export default function ClientHome() {
 
   if (!data) return null;
 
-  const { client, profile, stats, promotions, challenges, coupons, expiringCoupons, recentPurchases, benefits } = data;
+  const { client, profile, stats, promotions, challenges, coupons, expiringCoupons, recentPurchases, redemptions, benefits } = data;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
@@ -426,6 +433,23 @@ export default function ClientHome() {
               </div>
             )}
 
+            {redemptions.length > 0 && (
+              <>
+                <SectionHeader title="Últimos canjes" link="/app/prizes" icon={Gift} />
+                <div className="space-y-2">
+                  {redemptions.slice(0, 3).map((redemption) => (
+                    <div key={redemption.id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3">
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{redemption.prizeName}</p>
+                        <p className="text-xs text-gray-500">{formatDateTime(redemption.createdAt)} · {redemption.status === 'PENDIENTE' ? 'Pendiente de entrega' : redemption.status}</p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold text-amber-700">-{formatNumber(redemption.pointsSpent)} pts</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
             {recentPurchases.length > 0 && (
               <SectionHeader title="Últimas Compras" link="/app/purchases" icon={CreditCard} />
             )}
@@ -439,7 +463,7 @@ export default function ClientHome() {
           </div>
         )}
 
-        {!promotions.length && !challenges.length && !coupons.length && !recentPurchases.length && !benefits.length && !(currentAccount?.account?.active) && (
+        {!promotions.length && !challenges.length && !coupons.length && !recentPurchases.length && !redemptions.length && !benefits.length && !(currentAccount?.account?.active) && (
           <div className="text-center py-12">
             <Award className="w-16 h-16 mx-auto mb-4 text-gray-300" />
             <h2 className="text-xl font-semibold text-gray-900 mb-2">¡Bienvenido a Robles Club!</h2>
