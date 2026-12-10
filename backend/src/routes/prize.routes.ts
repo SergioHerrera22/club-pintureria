@@ -20,6 +20,7 @@ router.post('/', authenticate, authorize('ADMIN'), validate(z.object({
     category: z.string().min(1),
     validFrom: z.string().optional(),
     validTo: z.string().optional(),
+    isCurrentAccountOnly: z.boolean().optional(),
   }),
 })), prizeController.createPrize);
 
@@ -35,6 +36,7 @@ router.put('/:id', authenticate, authorize('ADMIN'), validate(z.object({
     isActive: z.boolean().optional(),
     validFrom: z.string().optional(),
     validTo: z.string().optional(),
+    isCurrentAccountOnly: z.boolean().optional(),
   }),
   params: z.object({ id: z.string() }),
 })), prizeController.updatePrize);
