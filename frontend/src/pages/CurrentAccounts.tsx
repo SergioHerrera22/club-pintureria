@@ -277,6 +277,9 @@ function EditModal({
 function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { toast } = useToast();
   const [clientDni, setClientDni] = useState('');
+  const [clientSearch, setClientSearch] = useState('');
+  const [clientMatches, setClientMatches] = useState<Array<{ id: string; firstName: string; lastName: string; dni: string }>>([]);
+  const [selectedClient, setSelectedClient] = useState<{ id: string; firstName: string; lastName: string; dni: string } | null>(null);
   const [painterDni, setPainterDni] = useState('');
   const [cuit, setCuit] = useState('');
   const [razonSocial, setRazonSocial] = useState('');
@@ -285,9 +288,28 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (selectedClient || clientSearch.trim().length < 2) {
+      setClientMatches([]);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await api.get('/clients', { params: { search: clientSearch.trim(), page: 1, limit: 8 } });
+        setClientMatches((response.data.clients || []).map((client: any) => ({
+          id: client.id, firstName: client.firstName, lastName: client.lastName, dni: client.dni,
+        })));
+      } catch {
+        setClientMatches([]);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [clientSearch, selectedClient]);
+
   const submit = async () => {
     setError('');
     const clientDigits = clientDni.replace(/\D/g, '');
+    if (!selectedClient) { setError('Buscá y seleccioná la razón social o el nombre del cliente'); return; }
     const painterDigits = painterDni.replace(/\D/g, '');
     if (clientDigits.length < 5 || clientDigits.length > 11) { setError('DNI del cliente inválido'); return; }
     if (painterDigits.length < 5 || painterDigits.length > 11) { setError('DNI del pintor inválido'); return; }
@@ -323,16 +345,44 @@ function NewAccountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
         </p>
 
         <div className="mt-4 space-y-4">
-          <div>
-            <label className="label">DNI del cliente *</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={clientDni}
-              onChange={(e) => setClientDni(e.target.value)}
-              className="input"
-              placeholder="DNI del cliente con cuenta corriente"
-            />
+          <div className="relative">
+            <label className="label">Razón social o nombre del cliente *</label>
+            {selectedClient ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium text-green-900">{selectedClient.firstName} {selectedClient.lastName}</p>
+                  <p className="text-xs text-green-700">DNI {selectedClient.dni}</p>
+                </div>
+                <button type="button" onClick={() => { setSelectedClient(null); setClientDni(''); setClientSearch(''); }} className="text-xs text-green-800 underline">Cambiar</button>
+              </div>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  value={clientSearch}
+                  onChange={(e) => { setClientSearch(e.target.value); setClientDni(''); }}
+                  className="input"
+                  placeholder="Escribí la razón social o el nombre"
+                />
+                {clientMatches.length > 0 && (
+                  <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                    {clientMatches.map((client) => (
+                      <button key={client.id} type="button" onClick={() => {
+                        setSelectedClient(client);
+                        setClientDni(client.dni);
+                        setRazonSocial(client.firstName + ' ' + client.lastName);
+                        setClientSearch('');
+                        setClientMatches([]);
+                      }} className="block w-full border-b border-gray-100 px-3 py-2 text-left hover:bg-primary-50">
+                        <span className="block text-sm font-medium text-gray-900">{client.firstName} {client.lastName}</span>
+                        <span className="block text-xs text-gray-500">DNI {client.dni}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {clientSearch.trim().length >= 2 && clientMatches.length === 0 && <p className="mt-1 text-xs text-gray-500">Buscando clientes… Si no aparece, verificá que esté registrado.</p>}
+              </>
+            )}
           </div>
           <div>
             <label className="label">DNI del pintor *</label>
