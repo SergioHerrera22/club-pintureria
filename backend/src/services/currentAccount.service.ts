@@ -277,10 +277,13 @@ export class CurrentAccountService {
         },
       }),
       prisma.redemption.findMany({
-        where: { userId: account.clientUserId },
+        where: { userId: { in: [account.clientUserId, ...(account.painterUserId ? [account.painterUserId] : [])] } },
         orderBy: { createdAt: 'desc' },
         take: 100,
-        include: { prize: { select: { name: true, pointsCost: true, category: true } } },
+        include: {
+          prize: { select: { name: true, pointsCost: true, category: true } },
+          user: { select: { id: true, firstName: true, lastName: true } },
+        },
       }),
       prisma.accountStatementImport.findFirst({
         where: { accountId: account.id, status: 'CONFIRMADO' },
@@ -339,6 +342,8 @@ export class CurrentAccountService {
       })),
       redemptions: redemptions.map(redemption => ({
         id: redemption.id,
+        userId: redemption.user.id,
+        userName: `${redemption.user.firstName} ${redemption.user.lastName}`,
         prizeName: redemption.prize.name,
         category: redemption.prize.category,
         pointsSpent: redemption.pointsSpent,
