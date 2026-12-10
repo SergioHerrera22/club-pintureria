@@ -148,7 +148,7 @@ export default function CurrentAccountsFinancial() {
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
       <div className="flex items-start gap-2"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /><div>
         <strong>Cómo leer los saldos</strong>
-        <p className="mt-1">El saldo se toma del último estado de cuenta confirmado: un importe positivo se muestra como saldo pendiente informado y uno negativo como saldo a favor. El sistema todavía no puede confirmar qué facturas siguen impagas, por lo que no calcula un saldo vencido real. Para eso hace falta recibir de Tiempo Gestión Integral los pagos y su imputación.</p>
+        <p className="mt-1">El saldo se toma del último estado de cuenta confirmado: un importe positivo se muestra como saldo pendiente informado y uno negativo como saldo a favor. El sistema todavía no puede confirmar qué facturas siguen impagas, por lo que no calcula un saldo vencido real. Para calcularlo necesitamos saber qué facturas ya se pagaron y cuáles siguen pendientes.</p>
       </div></div>
     </div>
 
@@ -251,12 +251,12 @@ export default function CurrentAccountsFinancial() {
                 {selected.statement.snapshot && <div className="grid gap-2 border-b p-4 sm:grid-cols-4">
                   <SmallMetric label="Saldo inicial" value={money(selected.statement.snapshot.openingBalance)} />
                   <SmallMetric label="Compras / cargos" value={money(selected.statement.snapshot.totalDebits)} />
-                  <SmallMetric label="Pagos / créditos" value={money(selected.statement.snapshot.totalCredits)} />
+                  <SmallMetric label="Pagos y notas a favor" value={money(selected.statement.snapshot.totalCredits)} />
                   <SmallMetric label={balanceLabel(Number(selected.statement.snapshot.closingBalance))} value={money(selected.statement.snapshot.closingBalance)} />
                 </div>}
                 {selected.statement.movements.length === 0 ? <p className="p-4 text-sm text-gray-500">El estado no contiene movimientos detallados.</p> : <div className="max-h-80 overflow-auto"><table className="min-w-full text-xs"><thead className="sticky top-0 bg-gray-50 text-left text-gray-500"><tr>{['Fecha','Comprobante','Vencimiento','Cargo','Pago / crédito','Saldo'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead><tbody className="divide-y">{selected.statement.movements.map(movement => <tr key={movement.id}><td className="p-3">{date(movement.movementDate)}</td><td className="p-3">{movement.documentType} {movement.documentNumber || ''}</td><td className="p-3">{date(movement.dueDate)}</td><td className="p-3">{money(movement.debit)}</td><td className="p-3">{money(movement.credit)}</td><td className="p-3 font-medium">{money(movement.balance)}</td></tr>)}</tbody></table></div>}
               </>}
-              <p className="border-t bg-amber-50 p-3 text-xs text-amber-800">El saldo vencido real no se calcula con este PDF: se necesita conocer qué pagos se aplicaron a cada factura.</p>
+              <p className="border-t bg-amber-50 p-3 text-xs text-amber-800">El saldo vencido real no se calcula con este PDF: necesitamos saber qué facturas ya fueron pagadas y cuáles siguen pendientes.</p>
             </section>
           </div>
         </section>
