@@ -309,6 +309,7 @@ export class CurrentAccountService {
       },
     });
     if (!account) throw new AppError(404, 'Cuenta corriente no encontrada');
+    const overdueReview = await this.getOverdueReview(account.id);
 
     const [purchases, redemptions, statement] = await Promise.all([
       prisma.purchase.findMany({
@@ -338,6 +339,7 @@ export class CurrentAccountService {
     ]);
 
     return {
+      overdueReview,
       account: {
         id: account.id,
         active: account.active,
