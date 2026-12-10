@@ -752,7 +752,7 @@ export default function CurrentAccounts() {
                   )}
                   <div className="flex flex-wrap gap-1.5 text-xs">
                     <span className={cn('rounded-full px-2 py-0.5', a.alDia ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>{a.alDia ? 'Al día' : 'No al día'}</span>
-                    <span className={cn('rounded-full px-2 py-0.5', a.canRedeemProducts ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600')}>{a.canRedeemProducts ? 'Canje habilitado' : 'Canje suspendido'}</span>
+                    <span className={cn('rounded-full px-2 py-0.5', a.canRedeemProducts && a.alDia && !a.overdueReview?.thresholdExceeded ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600')}>{a.canRedeemProducts && a.alDia && !a.overdueReview?.thresholdExceeded ? 'Canje habilitado' : 'Canje suspendido'}</span>
                     {!a.discountsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Descuentos suspendidos</span>}
                     {!a.termsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Plazos suspendidos</span>}
                     {!a.otherBenefitsEnabled && <span className="rounded-full px-2 py-0.5 bg-gray-100 text-gray-600">Otros suspendidos</span>}
