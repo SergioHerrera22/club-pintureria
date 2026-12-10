@@ -149,6 +149,9 @@ export const redeemPrize = async (req: AuthRequest, res: Response, next: NextFun
     if (currentAccount?.active && !currentAccount.alDia) {
       throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
     }
+    if (currentAccount?.active && !currentAccount.alDia) {
+      throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
+    }
     if (currentAccount?.active && !currentAccount.canRedeemProducts) {
       throw new AppError(403, 'El canje de premios está suspendido para esta cuenta corriente. Consultá con administración.');
     }
@@ -284,7 +287,7 @@ export const getAvailablePrizes = async (req: Request, res: Response, next: Next
     
     if (!user) throw new AppError(404, 'Cliente no encontrado');
     
-    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, canRedeemProducts: true } });
+    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, alDia: true, canRedeemProducts: true } });
     const canRedeem = !(currentAccount?.active && (!currentAccount.alDia || !currentAccount.canRedeemProducts));
     const now = new Date();
     const prizes = await prisma.prize.findMany({
@@ -336,7 +339,10 @@ export const redeemPrizeByClient = async (req: Request, res: Response, next: Nex
     if (!user) throw new AppError(404, 'Cliente no encontrado');
     if (!user.clientProfile) throw new AppError(400, 'Perfil de cliente no encontrado');
     
-    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, canRedeemProducts: true } });
+    const currentAccount = await prisma.currentAccount.findUnique({ where: { clientUserId: user.id }, select: { active: true, alDia: true, canRedeemProducts: true } });
+    if (currentAccount?.active && !currentAccount.alDia) {
+      throw new AppError(403, 'Para canjear premios, la cuenta corriente debe estar al día. Regularizá los pagos y volvé a intentarlo.');
+    }
     if (currentAccount?.active && !currentAccount.canRedeemProducts) {
       throw new AppError(403, 'El canje de premios está suspendido para esta cuenta corriente. Consultá con administración.');
     }
