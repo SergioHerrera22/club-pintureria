@@ -210,7 +210,7 @@ export default function CurrentAccountsFinancial() {
             {selected.overdueReview?.thresholdExceeded && (
               <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
                 <div className="flex items-center gap-2 font-semibold"><AlertCircle className="h-5 w-5" /> Facturas vencidas · Canjes suspendidos</div>
-                <p className="mt-1">Se detectaron {selected.overdueReview.thresholdDocuments.length} documento(s) con más de {selected.overdueReview.thresholdDays} días de vencimiento y saldo final deudor.</p>
+                <p className="mt-1">Se detectaron {selected.overdueReview.thresholdDocuments.length} documento(s) con {selected.overdueReview.thresholdDays} días de vencimiento o más y saldo final deudor.</p>
                 <div className="mt-2 space-y-1 text-xs">
                   {selected.overdueReview.thresholdDocuments.slice(0, 5).map(document => <p key={document.id}>{document.documentType} {document.documentNumber || ''} · {document.daysOverdue} días de atraso</p>)}
                 </div>
