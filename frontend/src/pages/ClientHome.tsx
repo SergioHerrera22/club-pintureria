@@ -5,7 +5,7 @@ import { cn, formatNumber, formatCurrency, formatDateTime } from '../lib/utils';
 import { 
   Award, Zap, Sparkles, Gift, TrendingUp,
   Ticket, CreditCard, Trophy, AlertTriangle, ChevronRight, Target,
-  Shield, Crown, Crown as CrownIcon, Heart
+  Shield, Crown, Crown as CrownIcon, Heart, CheckCircle
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import ClientHeader from '../components/ClientHeader';
